@@ -4,7 +4,6 @@ import { Hud } from './components/Hud'
 import { Overlays } from './components/Overlays'
 import { Scene } from './components/Scene'
 import { EndScreen, StartScreen } from './components/Screens'
-import { VIEWS } from './data/museum'
 import { STAGE } from './data/views'
 import { STYLES } from './data/wings'
 import { useGame } from './store'
@@ -64,12 +63,12 @@ function useKeyboard() {
 export default function App() {
   const scale = useStageScale()
   const phase = useGame((s) => s.phase)
-  const current = useGame((s) => s.current)
+  const style = useGame((s) => s.museum.views[s.current].style)
   const scanlines = useGame((s) => s.scanlines)
   useGameClock()
   useKeyboard()
 
-  const accent = STYLES[VIEWS[current].style].accent
+  const accent = STYLES[style].accent
 
   return (
     <div className="viewport">
