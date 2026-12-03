@@ -52,6 +52,7 @@ function BackButton() {
   const deadEnd = useGame((s) => s.museum.views[s.current].deadEnd)
   const canGoBack = useGame((s) => s.history.length > 0)
   const goBack = useGame((s) => s.goBack)
+  const hinted = useGame((s) => s.hint?.room === s.current && s.hint.id === 'back')
   const btn = useRef<HTMLButtonElement>(null)
   const [near, setNear] = useState(false)
 
@@ -74,7 +75,7 @@ function BackButton() {
     <button
       ref={btn}
       type="button"
-      className={`backbtn${near ? ' near' : ''}${deadEnd ? ' attention' : ''}`}
+      className={`backbtn${near || hinted ? ' near' : ''}${deadEnd || hinted ? ' attention' : ''}${hinted ? ' hinted' : ''}`}
       onClick={goBack}
       aria-label="Faire demi-tour : revenir à la pièce précédente (Retour arrière)"
     >
@@ -88,7 +89,7 @@ function BackButton() {
 function Tokens() {
   const tokens = useGame((s) => s.tokens)
   return (
-    <div className="tokens" role="img" aria-label={`${tokens} jetons`} title="Jetons (jamais d'argent réel)">
+    <div className="tokens" role="img" aria-label={`${tokens} jeton${tokens > 1 ? "s" : ""}`} title="Jetons (jamais d'argent réel)">
       <Pixel rows={SYMBOL_SPRITES.jeton} size={22} />
       <span key={tokens} className="count">
         {tokens}

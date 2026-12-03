@@ -26,7 +26,7 @@ const STATION_LABEL = { merchant: 'Parler au marchand', slot: 'Jouer à la machi
 const STATION_SPRITE = { merchant: MERCHANT, slot: SLOT_MACHINE, arcade: ARCADE }
 
 // Porte du temps : son effet change au rythme du chronomètre ; le badge l'annonce.
-function DoorHot({ h, mirrored, onGo }: { h: Extract<Hotspot, { kind: 'go' }>; mirrored: boolean; onGo: () => void }) {
+function DoorHot({ h, mirrored, hinted, onGo }: { h: Extract<Hotspot, { kind: 'go' }>; mirrored: boolean; hinted: boolean; onGo: () => void }) {
   const offset = h.door ?? 0
   const cycle = useGame((s) => Math.floor((s.elapsedMs + offset) / DOOR_CYCLE_MS))
   const running = useGame((s) => s.overlay?.type !== 'pause' && s.overlay?.type !== 'intro')
@@ -37,7 +37,7 @@ function DoorHot({ h, mirrored, onGo }: { h: Extract<Hotspot, { kind: 'go' }>; m
   return (
     <button
       type="button"
-      className={`hot door door-${effect}`}
+      className={`hot door door-${effect}${hinted ? ' hinted' : ''}`}
       aria-label={`${h.aria}. Porte du temps, effet actuel : ${info.name}. ${info.desc}`}
       style={{ left: h.rect.x, top: h.rect.y, width: h.rect.w, height: h.rect.h, ['--door' as string]: info.color }}
       onClick={onGo}
@@ -80,6 +80,7 @@ export function Scene() {
   const passDoor = useGame((s) => s.passDoor)
   const mirrored = useGame((s) => s.mirror > 0)
   const arcadePlayed = useGame((s) => s.arcadePlayed)
+  const hint = useGame((s) => (s.hint?.room === s.current ? s.hint.id : null))
   const layer = useRef<HTMLDivElement>(null)
   const cross = useRef<HTMLDivElement>(null)
   const gun = useRef<HTMLDivElement>(null)
@@ -217,13 +218,13 @@ export function Scene() {
           })}
           {view.hotspots.map((h) =>
             h.kind === 'go' && h.door !== undefined ? (
-              <DoorHot key={h.id} h={h} mirrored={mirrored} onGo={() => activate(h)} />
+              <DoorHot key={h.id} h={h} mirrored={mirrored} hinted={hint === h.id} onGo={() => activate(h)} />
             ) : (
               <button
                 key={h.id}
                 type="button"
-                className="hot"
-                aria-label={mirrored ? `${h.aria} (vue en miroir)` : h.aria}
+                className={`hot${hint === h.id ? ' hinted' : ''}`}
+                aria-label={`${mirrored ? `${h.aria} (vue en miroir)` : h.aria}${hint === h.id ? ' — indice : chemin principal' : ''}`}
                 style={{ left: h.rect.x, top: h.rect.y, width: h.rect.w, height: h.rect.h }}
                 onClick={() => activate(h)}
               >

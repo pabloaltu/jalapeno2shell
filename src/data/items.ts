@@ -52,6 +52,7 @@ export const TOKENS_READ = 3 // première lecture d'une fiche
 export const TOKENS_WING = 10 // arrivée dans une nouvelle aile
 export const TOKENS_SHORTCUT = 5 // passage dérobé ouvert
 export const HOURGLASS_MS = 10000
+export const HINT_COST = 2 // indice de la mascotte (gratuit si l'on n'a plus assez de jetons)
 export const TOKENS_BRICK = 1 // casse-briques : par brique cassée
 export const ARCADE_CLEAR_TOKENS = 20 // mur du temps entièrement abattu
 export const ARCADE_CLEAR_MS = 15000 // … et 15 s retirées au chronomètre

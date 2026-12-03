@@ -1,11 +1,13 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { Ambience, WingBanner } from './components/Ambience'
 import { Hud } from './components/Hud'
+import { Mascot } from './components/Mascot'
 import { Overlays } from './components/Overlays'
 import { Scene } from './components/Scene'
 import { EndScreen, StartScreen } from './components/Screens'
 import { STAGE } from './data/views'
 import { STYLES } from './data/wings'
+import { useMascot } from './mascot'
 import { useGame } from './store'
 import './App.css'
 
@@ -42,7 +44,12 @@ function useKeyboard() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const g = useGame.getState()
+      const m = useMascot.getState()
       if (e.key === 'Escape') {
+        if (m.menu) {
+          m.closeMenu()
+          return
+        }
         if (g.overlay && g.overlay.type !== 'pause') g.closeOverlay()
         else if (g.aiming && !g.overlay) g.toggleAim()
         else if (g.phase === 'playing') g.togglePause()
@@ -51,6 +58,13 @@ function useKeyboard() {
       }
       if (g.phase !== 'playing') return
       const k = e.key.toLowerCase()
+      // H ou Ctrl+K : appeler la mascotte (aide)
+      if ((k === 'h' && !e.ctrlKey && !e.metaKey && !g.overlay) || (k === 'k' && (e.ctrlKey || e.metaKey))) {
+        e.preventDefault()
+        if (m.menu) m.closeMenu()
+        else m.openMenu()
+        return
+      }
       if (k === 'm') {
         if (!g.overlay || g.overlay.type === 'map') g.toggleMap()
       } else if (k === 'i') {
@@ -95,6 +109,7 @@ export default function App() {
         {phase === 'finished' && <EndScreen />}
         {scanlines && <div className="scanlines" aria-hidden="true" />}
         <Overlays />
+        <Mascot />
       </div>
     </div>
   )
