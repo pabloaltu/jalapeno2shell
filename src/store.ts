@@ -1,6 +1,18 @@
 import { create } from 'zustand'
 import { drawReel, evaluate, type SpinResult } from './data/casino'
 import {
+  MIRROR_ROOMS,
+  TELEPORT_MAX,
+  TELEPORT_MIN,
+  WARP_GAIN_MS,
+  WARP_LOSS_MS,
+  WARP_LUCK,
+  doorEffect,
+  type DoorEffect,
+} from './data/doors'
+import {
+  ARCADE_CLEAR_MS,
+  ARCADE_CLEAR_TOKENS,
   DECOY_PENALTY_MS,
   ENERGY_CELL,
   ENERGY_START_WITH_LASER,
@@ -8,6 +20,7 @@ import {
   ITEMS,
   OIL_FLASK,
   PRODUCTS,
+  TOKENS_BRICK,
   TOKENS_READ,
   TOKENS_SHORTCUT,
   TOKENS_START,
@@ -17,7 +30,7 @@ import {
   type ProductId,
 } from './data/items'
 import { generateMuseum, randomSeed, type Museum } from './data/museum'
-import type { Article, ItemId, Pickup, StyleId, ViewId } from './data/views'
+import type { Article, Hotspot, ItemId, Pickup, Station, StyleId, ViewId } from './data/views'
 import { addEntry } from './leaderboard'
 
 export type Overlay =
@@ -27,6 +40,7 @@ export type Overlay =
   | { type: 'intro'; id: IntroId; then?: Overlay } // « Compris » ouvre ensuite `then`
   | { type: 'shop'; station: string }
   | { type: 'slot'; station: string }
+  | { type: 'breakout'; station: string }
   | { type: 'leaderboard'; highlight?: number }
   | { type: 'cartel'; article: Article }
   | null
@@ -40,8 +54,11 @@ export interface Result {
   rooms: number
   clicks: number
   tokens: number
+  doors: number
   at: number
 }
+
+export type MoveDir = 'fwd' | 'back' | 'tele' | 'warp'
 
 const SCANLINES_KEY = 'jalapeno2shell:scanlines'
 const NAME_KEY = 'jalapeno2shell:name'
@@ -86,7 +103,7 @@ const fresh = (museum: Museum = generateMuseum(randomSeed())) => ({
   elapsedMs: 0,
   clicks: 0,
   nav: 0,
-  moveDir: 'fwd' as 'fwd' | 'back',
+  moveDir: 'fwd' as MoveDir,
   overlay: null as Overlay,
   seenStyles: [] as StyleId[],
   banner: null as StyleId | null,
@@ -104,6 +121,13 @@ const fresh = (museum: Museum = generateMuseum(randomSeed())) => ({
   tokens: TOKENS_START,
   read: [] as string[], // fiches déjà lues (récompensées une seule fois)
   sold: {} as Record<string, number>, // ventes par marchand et produit
+  // --- portes du temps ---
+  mirror: 0, // salles restantes vues en miroir
+  doors: 0, // portes du temps franchies avec un effet (classement)
+  jumps: [] as string[], // téléportations (pointillés sur la carte)
+  // --- casse-briques ---
+  arcadePlayed: [] as string[],
+  arcadeRun: null as { station: string; bricks: number; launched: boolean; settled: boolean } | null,
 })
 
 interface GameState extends ReturnType<typeof fresh> {
@@ -134,10 +158,15 @@ interface GameState extends ReturnType<typeof fresh> {
   showToast: (text: string) => void
   dismissToast: () => void
 
-  openStation: (id: string, kind: 'merchant' | 'slot') => void
+  openStation: (id: string, kind: Station['kind']) => void
   buy: (station: string, product: ProductId) => void
   spin: (stake: number) => SpinResult | null
   award: (amount: number) => void
+
+  passDoor: (h: Extract<Hotspot, { kind: 'go' }>) => DoorEffect
+  arcadeLaunch: () => void
+  arcadeBrick: () => void
+  arcadeEnd: (cleared: boolean) => void
 }
 
 export const useGame = create<GameState>()((set, get) => {
@@ -151,6 +180,56 @@ export const useGame = create<GameState>()((set, get) => {
     return { type: 'intro', id, then }
   }
   const toast = (text: string) => set({ toast: { text, id: Date.now() + Math.random() } })
+
+  // Entrée dans une salle (marche, porte du temps, passage dérobé…).
+  const arrive = (id: ViewId, opts: { dir?: MoveDir; edge?: boolean; mirror?: number } = {}) => {
+    const { current, history, visited, oil, seenStyles, museum, edges } = get()
+    if (id === current || !museum.views[id]) return
+    const view = museum.views[id]
+    const isNew = !visited.includes(id)
+    const edge = edgeKey(current, id)
+    const addEdge = opts.edge !== false && !edges.includes(edge)
+    const announce = view.style !== 'passage' && !seenStyles.includes(view.style)
+    set((s) => ({
+      current: id,
+      history: [...history, current],
+      visited: isNew ? [...visited, id] : visited,
+      edges: addEdge ? [...edges, edge] : edges,
+      oil: isNew ? Math.max(0, oil - OIL_COST) : oil,
+      overlay: null,
+      clicks: s.clicks + 1,
+      nav: s.nav + 1,
+      moveDir: opts.dir ?? 'fwd',
+      mirror: opts.mirror ?? Math.max(0, s.mirror - 1),
+      seenStyles: announce ? [...seenStyles, view.style] : seenStyles,
+      banner: announce ? view.style : s.banner,
+      // changer d'aile rapporte des jetons (pas l'arrivée dans la toute première)
+      tokens: announce && seenStyles.length > 0 ? s.tokens + TOKENS_WING : s.tokens,
+    }))
+    if (announce && seenStyles.length > 0) toast(`+${TOKENS_WING} jetons : nouvelle aile`)
+    // courtes présentations des défis rencontrés dans cette salle (enchaînées si besoin)
+    const doors = view.hotspots.some((h) => h.kind === 'go' && h.door !== undefined) ? introOnce('portes') : null
+    const walls = view.walls.length > 0 ? introOnce('murs', doors ?? undefined) : null
+    const intro = walls ?? doors
+    if (intro) set({ overlay: intro })
+  }
+
+  // Fin de partie de casse-briques : jetons par brique, bonus si le mur est abattu.
+  const settleArcade = (cleared: boolean) => {
+    const run = get().arcadeRun
+    if (!run || run.settled) return
+    if (!run.launched) {
+      set({ arcadeRun: null }) // repartir sans jouer ne consomme pas la partie
+      return
+    }
+    const gain = run.bricks * TOKENS_BRICK + (cleared ? ARCADE_CLEAR_TOKENS : 0)
+    set((s) => ({
+      arcadeRun: { ...run, settled: true },
+      tokens: s.tokens + gain,
+      elapsedMs: cleared ? Math.max(0, s.elapsedMs - ARCADE_CLEAR_MS) : s.elapsedMs,
+    }))
+    toast(cleared ? `Mur du temps abattu ! +${gain} jetons, −${ARCADE_CLEAR_MS / 1000} s` : `Casse-site : +${gain} jetons`)
+  }
 
   return {
     ...fresh(),
@@ -169,34 +248,7 @@ export const useGame = create<GameState>()((set, get) => {
 
     tick: (dt) => set((s) => ({ elapsedMs: s.elapsedMs + dt })),
 
-    goTo: (id) => {
-      const { current, history, visited, oil, seenStyles, museum, edges } = get()
-      if (id === current || !museum.views[id]) return
-      const isNew = !visited.includes(id)
-      const style = museum.views[id].style
-      const edge = edgeKey(current, id)
-      const announce = style !== 'passage' && !seenStyles.includes(style)
-      set((s) => ({
-        current: id,
-        history: [...history, current],
-        visited: isNew ? [...visited, id] : visited,
-        edges: edges.includes(edge) ? edges : [...edges, edge],
-        oil: isNew ? Math.max(0, oil - OIL_COST) : oil,
-        overlay: null,
-        clicks: s.clicks + 1,
-        nav: s.nav + 1,
-        moveDir: 'fwd',
-        seenStyles: announce ? [...seenStyles, style] : seenStyles,
-        banner: announce ? style : s.banner,
-        // changer d'aile rapporte des jetons (pas l'arrivée dans la toute première)
-        tokens: announce && seenStyles.length > 0 ? s.tokens + TOKENS_WING : s.tokens,
-      }))
-      if (announce && seenStyles.length > 0) toast(`+${TOKENS_WING} jetons : nouvelle aile`)
-      if (museum.views[id].walls.length > 0) {
-        const intro = introOnce('murs')
-        if (intro) set({ overlay: intro })
-      }
-    },
+    goTo: (id) => arrive(id),
 
     goBack: () => {
       const { history } = get()
@@ -208,6 +260,7 @@ export const useGame = create<GameState>()((set, get) => {
         clicks: s.clicks + 1,
         nav: s.nav + 1,
         moveDir: 'back',
+        mirror: Math.max(0, s.mirror - 1),
       }))
     },
 
@@ -227,19 +280,22 @@ export const useGame = create<GameState>()((set, get) => {
     togglePause: () => set((s) => ({ overlay: s.overlay?.type === 'pause' ? null : { type: 'pause' } })),
     toggleInventory: () => set((s) => ({ overlay: s.overlay?.type === 'inventory' ? null : { type: 'inventory' } })),
     openLeaderboard: (highlight) => set({ overlay: { type: 'leaderboard', highlight } }),
-    closeOverlay: () => set((s) => ({ overlay: s.overlay?.type === 'intro' ? (s.overlay.then ?? null) : null })),
+    closeOverlay: () => {
+      if (get().overlay?.type === 'breakout') settleArcade(false) // quitter la borne : on garde les briques cassées
+      set((s) => ({ overlay: s.overlay?.type === 'intro' ? (s.overlay.then ?? null) : null }))
+    },
 
     finish: () => {
       const s = get()
       if (s.phase !== 'playing') return
       const at = Date.now()
       const rooms = s.visited.length
-      const rank = addEntry({ name: s.playerName, ms: s.elapsedMs, rooms, clicks: s.clicks + 1, tokens: s.tokens, at })
+      const rank = addEntry({ name: s.playerName, ms: s.elapsedMs, rooms, clicks: s.clicks + 1, tokens: s.tokens, doors: s.doors, at })
       set({
         phase: 'finished',
         overlay: null,
         aiming: false,
-        result: { ms: s.elapsedMs, rank, rooms, clicks: s.clicks + 1, tokens: s.tokens, at },
+        result: { ms: s.elapsedMs, rank, rooms, clicks: s.clicks + 1, tokens: s.tokens, doors: s.doors, at },
       })
     },
 
@@ -336,8 +392,17 @@ export const useGame = create<GameState>()((set, get) => {
 
     // ---------- Économie ----------
     openStation: (id, kind) => {
-      const target: Overlay = kind === 'merchant' ? { type: 'shop', station: id } : { type: 'slot', station: id }
       set((s) => ({ clicks: s.clicks + 1 }))
+      if (kind === 'arcade') {
+        if (get().arcadePlayed.includes(id)) {
+          toast('GAME OVER : une seule partie par visite')
+          return
+        }
+        const target: Overlay = { type: 'breakout', station: id }
+        set({ arcadeRun: { station: id, bricks: 0, launched: false, settled: false }, overlay: introOnce('arcade', target) ?? target })
+        return
+      }
+      const target: Overlay = kind === 'merchant' ? { type: 'shop', station: id } : { type: 'slot', station: id }
       set({ overlay: introOnce(kind === 'merchant' ? 'marchand' : 'casino', target) ?? target })
     },
 
@@ -373,5 +438,52 @@ export const useGame = create<GameState>()((set, get) => {
     },
 
     award: (amount) => set((s) => ({ tokens: s.tokens + amount })),
+
+    // ---------- Portes du temps ----------
+    passDoor: (h) => {
+      const s = get()
+      const effect: DoorEffect = h.door === undefined ? 'calme' : doorEffect(h.door, s.elapsedMs)
+      if (effect !== 'calme') set({ doors: s.doors + 1 })
+      if (effect === 'calme') arrive(h.to)
+      else if (effect === 'inversion') {
+        arrive(h.to, { mirror: MIRROR_ROOMS })
+        toast(`Inversion : le monde est en miroir pendant ${MIRROR_ROOMS} salles`)
+      } else if (effect === 'saut') {
+        const lucky = Math.random() < WARP_LUCK
+        arrive(h.to, { dir: 'warp' })
+        set((g) => ({ elapsedMs: Math.max(0, g.elapsedMs + (lucky ? -WARP_GAIN_MS : WARP_LOSS_MS)) }))
+        toast(lucky ? `Saut temporel : −${WARP_GAIN_MS / 1000} s !` : `Saut temporel : +${WARP_LOSS_MS / 1000} s…`)
+      } else {
+        // téléportation vers une salle du chemin principal, quelques salles plus loin ou plus tôt
+        const here = s.museum.views[h.to].order ?? 0
+        const options = Object.values(s.museum.views).filter((v) => {
+          if (v.order === undefined || v.style === 'passage') return false
+          const d = Math.abs(v.order - here)
+          return d >= TELEPORT_MIN && d <= TELEPORT_MAX
+        })
+        const dest = options[Math.floor(Math.random() * options.length)]
+        if (!dest) {
+          arrive(h.to)
+          return effect
+        }
+        const from = s.current
+        arrive(dest.id, { dir: 'tele', edge: false })
+        const jump = edgeKey(from, dest.id)
+        set((g) => ({ jumps: g.jumps.includes(jump) ? g.jumps : [...g.jumps, jump] }))
+        const d = (dest.order ?? 0) - here
+        toast(`Téléportation : ${Math.abs(d)} salles ${d > 0 ? 'en avant' : 'en arrière'} !`)
+      }
+      return effect
+    },
+
+    // ---------- Casse-briques ----------
+    arcadeLaunch: () =>
+      set((s) =>
+        s.arcadeRun && !s.arcadeRun.launched
+          ? { arcadeRun: { ...s.arcadeRun, launched: true }, arcadePlayed: [...s.arcadePlayed, s.arcadeRun.station] }
+          : {},
+      ),
+    arcadeBrick: () => set((s) => (s.arcadeRun ? { arcadeRun: { ...s.arcadeRun, bricks: s.arcadeRun.bricks + 1 } } : {})),
+    arcadeEnd: (cleared) => settleArcade(cleared),
   }
 })

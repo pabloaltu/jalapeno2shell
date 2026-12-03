@@ -103,6 +103,7 @@ export function Hud() {
   const toggleMap = useGame((s) => s.toggleMap)
   const togglePause = useGame((s) => s.togglePause)
   const toggleInventory = useGame((s) => s.toggleInventory)
+  const mirror = useGame((s) => s.mirror)
 
   return (
     <>
@@ -119,8 +120,15 @@ export function Hud() {
         </div>
       </div>
 
-      <div className="hud-tr hint" role="status">
-        {view.hint}
+      <div className="hud-tr">
+        <div className="hint" role="status">
+          {view.hint}
+        </div>
+        {mirror > 0 && (
+          <div className="mirror-flag" role="status">
+            MIROIR · encore {mirror} salle{mirror > 1 ? 's' : ''}
+          </div>
+        )}
       </div>
 
       <BackButton />
