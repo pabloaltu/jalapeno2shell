@@ -46,11 +46,44 @@ export const OIL_FLASK = 25
 export const WALL_HP = 3
 export const DECOY_PENALTY_MS = 2000
 
+// ---------- Économie : jetons (jamais d'argent réel) ----------
+export const TOKENS_START = 5
+export const TOKENS_READ = 3 // première lecture d'une fiche
+export const TOKENS_WING = 10 // arrivée dans une nouvelle aile
+export const TOKENS_SHORTCUT = 5 // passage dérobé ouvert
+export const HOURGLASS_MS = 10000
+
+export type ProductId = 'energie' | 'huile' | 'plasma' | 'sablier'
+
+export interface Product {
+  id: ProductId
+  name: string
+  desc: string
+  price: number
+  stock: number // quantité par marchand
+  item?: ItemId // objet ajouté à l'inventaire ; sinon effet immédiat
+}
+
+export const PRODUCTS: Product[] = [
+  { id: 'energie', name: "Cellule d'énergie", desc: "+8 énergie, à utiliser depuis l'inventaire.", price: 6, stock: 3, item: 'energie' },
+  { id: 'huile', name: "Fiole d'huile", desc: 'Remplit la lanterne de 25 %.', price: 5, stock: 2, item: 'huile' },
+  { id: 'plasma', name: 'Canon à plasma', desc: 'Abat un mur fissuré en un seul tir.', price: 35, stock: 1, item: 'plasma' },
+  { id: 'sablier', name: 'Sablier inversé', desc: 'Retire 10 secondes au chronomètre, immédiatement.', price: 20, stock: 1 },
+]
+
 // Descriptions très courtes affichées à la première rencontre avec un défi.
 export const INTROS = {
   murs: {
     title: 'Murs fissurés',
     text: "Certains murs fissurés cachent un raccourci, d'autres sont des leurres qui vous font perdre du temps. Dégainez une arme (F ou clic droit), visez à la souris et tirez.",
+  },
+  marchand: {
+    title: 'Les marchands du temps',
+    text: 'Échangez vos jetons contre de l’énergie, de l’huile ou des secondes. On gagne des jetons en lisant les fiches, en changeant d’aile et en ouvrant des passages dérobés.',
+  },
+  casino: {
+    title: 'La machine à sous du temps',
+    text: 'Misez des jetons, jamais d’argent réel. Les chances de chaque combinaison sont affichées : à long terme, la maison gagne toujours un peu. À vous de décider si le risque vaut le coup.',
   },
 } as const
 export type IntroId = keyof typeof INTROS

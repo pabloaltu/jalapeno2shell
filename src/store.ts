@@ -1,12 +1,20 @@
 import { create } from 'zustand'
+import { drawReel, evaluate, type SpinResult } from './data/casino'
 import {
   DECOY_PENALTY_MS,
   ENERGY_CELL,
   ENERGY_START_WITH_LASER,
+  HOURGLASS_MS,
   ITEMS,
   OIL_FLASK,
+  PRODUCTS,
+  TOKENS_READ,
+  TOKENS_SHORTCUT,
+  TOKENS_START,
+  TOKENS_WING,
   WALL_HP,
   type IntroId,
+  type ProductId,
 } from './data/items'
 import { generateMuseum, randomSeed, type Museum } from './data/museum'
 import type { Article, ItemId, Pickup, StyleId, ViewId } from './data/views'
@@ -16,7 +24,9 @@ export type Overlay =
   | { type: 'map' }
   | { type: 'pause' }
   | { type: 'inventory' }
-  | { type: 'intro'; id: IntroId }
+  | { type: 'intro'; id: IntroId; then?: Overlay } // « Compris » ouvre ensuite `then`
+  | { type: 'shop'; station: string }
+  | { type: 'slot'; station: string }
   | { type: 'leaderboard'; highlight?: number }
   | { type: 'cartel'; article: Article }
   | null
@@ -29,6 +39,7 @@ export interface Result {
   rank: number
   rooms: number
   clicks: number
+  tokens: number
   at: number
 }
 
@@ -89,6 +100,10 @@ const fresh = (museum: Museum = generateMuseum(randomSeed())) => ({
   wallHp: {} as Record<string, number>,
   broken: [] as string[], // murs abattus
   toast: null as { text: string; id: number } | null,
+  // --- économie ---
+  tokens: TOKENS_START,
+  read: [] as string[], // fiches déjà lues (récompensées une seule fois)
+  sold: {} as Record<string, number>, // ventes par marchand et produit
 })
 
 interface GameState extends ReturnType<typeof fresh> {
@@ -118,17 +133,22 @@ interface GameState extends ReturnType<typeof fresh> {
   shoot: (wallId?: string) => ShotOutcome
   showToast: (text: string) => void
   dismissToast: () => void
+
+  openStation: (id: string, kind: 'merchant' | 'slot') => void
+  buy: (station: string, product: ProductId) => void
+  spin: (stake: number) => SpinResult | null
+  award: (amount: number) => void
 }
 
 export const useGame = create<GameState>()((set, get) => {
   // Ouvre la courte présentation d'un défi la première fois qu'on le rencontre.
-  const introOnce = (id: IntroId): Overlay | null => {
+  const introOnce = (id: IntroId, then?: Overlay): Overlay | null => {
     const seen = get().seenIntros
     if (seen.includes(id)) return null
     const next = [...seen, id]
     write(INTROS_KEY, JSON.stringify(next))
     set({ seenIntros: next })
-    return { type: 'intro', id }
+    return { type: 'intro', id, then }
   }
   const toast = (text: string) => set({ toast: { text, id: Date.now() + Math.random() } })
 
@@ -168,7 +188,10 @@ export const useGame = create<GameState>()((set, get) => {
         moveDir: 'fwd',
         seenStyles: announce ? [...seenStyles, style] : seenStyles,
         banner: announce ? style : s.banner,
+        // changer d'aile rapporte des jetons (pas l'arrivée dans la toute première)
+        tokens: announce && seenStyles.length > 0 ? s.tokens + TOKENS_WING : s.tokens,
       }))
+      if (announce && seenStyles.length > 0) toast(`+${TOKENS_WING} jetons : nouvelle aile`)
       if (museum.views[id].walls.length > 0) {
         const intro = introOnce('murs')
         if (intro) set({ overlay: intro })
@@ -188,24 +211,35 @@ export const useGame = create<GameState>()((set, get) => {
       }))
     },
 
-    openCartel: (article) => set((s) => ({ overlay: { type: 'cartel', article }, clicks: s.clicks + 1 })),
+    openCartel: (article) => {
+      const s = get()
+      const k = `${article.year}:${article.title}`
+      const reward = article.kind !== 'info' && !s.read.includes(k)
+      set({
+        overlay: { type: 'cartel', article },
+        clicks: s.clicks + 1,
+        read: reward ? [...s.read, k] : s.read,
+        tokens: reward ? s.tokens + TOKENS_READ : s.tokens,
+      })
+      if (reward) toast(`+${TOKENS_READ} jetons : fiche lue`)
+    },
     toggleMap: () => set((s) => ({ overlay: s.overlay?.type === 'map' ? null : { type: 'map' } })),
     togglePause: () => set((s) => ({ overlay: s.overlay?.type === 'pause' ? null : { type: 'pause' } })),
     toggleInventory: () => set((s) => ({ overlay: s.overlay?.type === 'inventory' ? null : { type: 'inventory' } })),
     openLeaderboard: (highlight) => set({ overlay: { type: 'leaderboard', highlight } }),
-    closeOverlay: () => set({ overlay: null }),
+    closeOverlay: () => set((s) => ({ overlay: s.overlay?.type === 'intro' ? (s.overlay.then ?? null) : null })),
 
     finish: () => {
       const s = get()
       if (s.phase !== 'playing') return
       const at = Date.now()
       const rooms = s.visited.length
-      const rank = addEntry({ name: s.playerName, ms: s.elapsedMs, rooms, clicks: s.clicks + 1, at })
+      const rank = addEntry({ name: s.playerName, ms: s.elapsedMs, rooms, clicks: s.clicks + 1, tokens: s.tokens, at })
       set({
         phase: 'finished',
         overlay: null,
         aiming: false,
-        result: { ms: s.elapsedMs, rank, rooms, clicks: s.clicks + 1, at },
+        result: { ms: s.elapsedMs, rank, rooms, clicks: s.clicks + 1, tokens: s.tokens, at },
       })
     },
 
@@ -283,8 +317,14 @@ export const useGame = create<GameState>()((set, get) => {
       }
       const hp = (s.wallHp[wall.id] ?? WALL_HP) - (weapon.damage ?? 1)
       if (hp <= 0) {
-        set({ energy, clicks: s.clicks + 1, broken: [...s.broken, wall.id], wallHp: { ...s.wallHp, [wall.id]: 0 } })
-        toast("Le mur s'effondre : un passage dérobé !")
+        set({
+          energy,
+          clicks: s.clicks + 1,
+          broken: [...s.broken, wall.id],
+          wallHp: { ...s.wallHp, [wall.id]: 0 },
+          tokens: s.tokens + TOKENS_SHORTCUT,
+        })
+        toast(`Passage dérobé ! +${TOKENS_SHORTCUT} jetons`)
         return 'break'
       }
       set({ energy, clicks: s.clicks + 1, wallHp: { ...s.wallHp, [wall.id]: hp } })
@@ -293,5 +333,45 @@ export const useGame = create<GameState>()((set, get) => {
 
     showToast: toast,
     dismissToast: () => set({ toast: null }),
+
+    // ---------- Économie ----------
+    openStation: (id, kind) => {
+      const target: Overlay = kind === 'merchant' ? { type: 'shop', station: id } : { type: 'slot', station: id }
+      set((s) => ({ clicks: s.clicks + 1 }))
+      set({ overlay: introOnce(kind === 'merchant' ? 'marchand' : 'casino', target) ?? target })
+    },
+
+    buy: (station, productId) => {
+      const s = get()
+      const product = PRODUCTS.find((p) => p.id === productId)
+      if (!product) return
+      const k = `${station}:${productId}`
+      const left = product.stock - (s.sold[k] ?? 0)
+      if (left <= 0 || s.tokens < product.price) return
+      if (productId === 'plasma' && (s.inventory.plasma ?? 0) > 0) return
+      const patch: Partial<GameState> = {
+        tokens: s.tokens - product.price,
+        sold: { ...s.sold, [k]: (s.sold[k] ?? 0) + 1 },
+        clicks: s.clicks + 1,
+      }
+      if (product.item) {
+        patch.inventory = { ...s.inventory, [product.item]: (s.inventory[product.item] ?? 0) + 1 }
+        if (ITEMS[product.item].kind === 'weapon') patch.equipped = product.item
+      } else if (productId === 'sablier') {
+        patch.elapsedMs = Math.max(0, s.elapsedMs - HOURGLASS_MS)
+      }
+      set(patch)
+      toast(productId === 'sablier' ? `−${HOURGLASS_MS / 1000} s au chronomètre` : `${product.name} acheté`)
+    },
+
+    spin: (stake) => {
+      const s = get()
+      if (stake <= 0 || s.tokens < stake) return null
+      const result = evaluate([drawReel(), drawReel(), drawReel()], stake)
+      set({ tokens: s.tokens - stake, clicks: s.clicks + 1 })
+      return result // le gain est versé par award() à la fin de l'animation des rouleaux
+    },
+
+    award: (amount) => set((s) => ({ tokens: s.tokens + amount })),
   }
 })

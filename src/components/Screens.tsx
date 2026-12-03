@@ -76,7 +76,7 @@ export function EndScreen() {
           {formatTime(result.ms)}
         </p>
         <p className="cartel-meta">
-          Rang n°{result.rank} · {result.rooms} salles sur {total} · {result.clicks} actions
+          Rang n°{result.rank} · {result.rooms} salles sur {total} · {result.clicks} actions · {result.tokens} jetons
         </p>
         <div className="row">
           <button type="button" className="btn ghost" onClick={() => openLeaderboard(result.at)}>

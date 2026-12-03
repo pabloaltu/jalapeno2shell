@@ -44,3 +44,17 @@ export const FLOOR: Record<TemplateId, { x: number; y: number }> = {
   carrefour: { x: 220, y: 580 },
   impasse: { x: 360, y: 560 },
 }
+
+// Emplacements des personnages et machines (taille du sprite comprise), hors zones cliquables.
+export const MERCHANT_SPOT: Record<TemplateId, Rect> = {
+  couloir: { x: 1000, y: 400, w: 128, h: 192 },
+  porte: { x: 1010, y: 400, w: 128, h: 192 },
+  carrefour: { x: 965, y: 400, w: 128, h: 192 },
+  impasse: { x: 1000, y: 400, w: 128, h: 192 },
+}
+export const SLOT_SPOT: Record<TemplateId, Rect> = {
+  couloir: { x: 160, y: 430, w: 112, h: 160 },
+  porte: { x: 170, y: 430, w: 112, h: 160 },
+  carrefour: { x: 190, y: 430, w: 112, h: 160 },
+  impasse: { x: 200, y: 430, w: 112, h: 160 },
+}

@@ -57,6 +57,13 @@ export interface Wall {
   to?: ViewId
 }
 
+// Marchand ou machine à sous posé dans une salle.
+export interface Station {
+  id: string
+  kind: 'merchant' | 'slot'
+  rect: Rect
+}
+
 export interface View {
   id: ViewId
   template: TemplateId
@@ -72,6 +79,7 @@ export interface View {
   hotspots: Hotspot[]
   walls: Wall[]
   pickups: Pickup[]
+  stations: Station[]
 }
 
 export const STAGE = { width: 1280, height: 720 } as const

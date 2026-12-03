@@ -3,6 +3,8 @@ import { ITEMS } from '../data/items'
 import { useGame } from '../store'
 import { Icon } from './Icon'
 import { ItemIcon } from './ItemIcon'
+import { Pixel } from './Pixel'
+import { SYMBOL_SPRITES } from '../data/sprites'
 
 // Messages courts (objet ramassé, leurre, énergie…), lus par les lecteurs d'écran.
 function Toast() {
@@ -82,6 +84,19 @@ function BackButton() {
   )
 }
 
+// Compteur de jetons : rebondit à chaque variation.
+function Tokens() {
+  const tokens = useGame((s) => s.tokens)
+  return (
+    <div className="tokens" role="img" aria-label={`${tokens} jetons`} title="Jetons (jamais d'argent réel)">
+      <Pixel rows={SYMBOL_SPRITES.jeton} size={22} />
+      <span key={tokens} className="count">
+        {tokens}
+      </span>
+    </div>
+  )
+}
+
 export function Hud() {
   const view = useGame((s) => s.museum.views[s.current])
   const oil = useGame((s) => s.oil)
@@ -116,6 +131,7 @@ export function Hud() {
           <div className="bar" role="img" aria-label={`Huile de la lanterne : ${oil} %`}>
             <div className="fill" style={{ width: `${oil}%` }} />
           </div>
+          <Tokens />
         </div>
         <div className="slots">
           <button type="button" className="slot sq52" aria-label="Carte et temps (M)" onClick={toggleMap}>

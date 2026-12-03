@@ -6,6 +6,7 @@ export interface Entry {
   ms: number
   rooms: number
   clicks: number
+  tokens?: number // jetons en fin de partie (absent des anciennes entrées)
   at: number // horodatage, sert aussi d'identifiant
 }
 
