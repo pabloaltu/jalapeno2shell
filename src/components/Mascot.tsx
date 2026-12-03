@@ -1,62 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
-import spriteUrl from '../assets/mascot/jalapeno.png'
-import blinkUrl from '../assets/mascot/jalapeno-blink.png'
-import { HINT_COST } from '../data/items'
+import { useEffect, useState } from 'react'
 import { LINES, NAME, pick } from '../data/mascotLines'
 import type { WingId } from '../data/views'
 import { onGameEvent, type GameEvent } from '../events'
-import { FREQ_LABEL, useMascot, type MascotAction } from '../mascot'
+import { useMascot } from '../mascot'
 import { useGame } from '../store'
+import { JaloDialog, JaloSprite, useBlink } from './Jalo'
+import { offerActions } from './jaloHelp'
 
-// Général Jalapeño (défi CESI « Mascotte d'antan ») : il réagit à ce qui se passe,
-// propose une aide utile (un indice qui montre le chemin principal) et se laisse
-// réduire, taire ou régler. Tout passe aussi par une zone aria-live (sous-titres).
+// Général Jalo (défi CESI « Mascotte d'antan ») : il réagit à ce qui se passe, propose
+// une aide utile (un indice qui montre le chemin principal) et se laisse réduire, taire
+// ou régler. Tout passe aussi par une zone aria-live (sous-titres).
+// Dans le coin de l'écran, il change de planche selon son humeur ; dans le hall et les
+// grandes salles, il apparaît dans le décor (voir Jalo.tsx) et le coin se vide.
 
 const IDLE_OFFER_MS = 45000
 const SLEEP_MS = 120000
-const SPRITE_W = 47
-const SPRITE_H = 64
-const SCALE = 2.5
-const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-/** Ce qu'on peut faire dans la salle actuelle, en quelques phrases. */
-function describeRoom(): string {
-  const g = useGame.getState()
-  const v = g.museum.views[g.current]
-  const out: string[] = []
-  if (v.hotspots.some((h) => h.kind === 'exit')) out.push('La sortie est devant toi : clique sur la porte.')
-  if (v.deadEnd) out.push('C’est une impasse : fais demi-tour (Retour arrière).')
-  if (v.walls.some((w) => !g.broken.includes(w.id)))
-    out.push(g.equipped ? 'Un mur fissuré : vise-le (F) et tire. Certains sont des leurres.' : 'Un mur fissuré : il te faudrait une arme pour l’ouvrir.')
-  if (v.hotspots.some((h) => h.kind === 'go' && h.door !== undefined))
-    out.push('Une porte du temps : son effet change toutes les 3 secondes, le badge l’annonce.')
-  for (const st of v.stations) {
-    if (st.kind === 'merchant') out.push('Un marchand : échange tes jetons contre de l’énergie, de l’huile ou du temps.')
-    if (st.kind === 'slot') out.push('Une machine à sous : les chances sont affichées, la maison gagne un peu à la longue.')
-    if (st.kind === 'arcade')
-      out.push(g.arcadePlayed.includes(st.id) ? 'La borne d’arcade : ta partie est jouée.' : 'Une borne d’arcade : casse le mur du temps, le chrono est suspendu pendant la partie.')
-  }
-  if (v.pickups.some((p) => !g.taken.includes(p.id))) out.push('Quelque chose brille au sol : ramasse-le.')
-  const art = v.hotspots.find((h) => h.kind === 'examine')
-  if (art?.kind === 'examine' && art.article.kind !== 'info' && !g.read.includes(`${art.article.year}:${art.article.title}`))
-    out.push('La fiche n’est pas encore lue : +3 jetons.')
-  return out.length ? out.slice(0, 3).join(' ') : 'Rien de spécial ici. Avance, soldat !'
-}
-
-function giveHint() {
-  const g = useGame.getState()
-  const free = g.tokens < HINT_COST
-  const r = g.requestHint()
-  const m = useMascot.getState()
-  m.closeMenu()
-  const text = r === 'go' ? pick(LINES.hintGo) : r === 'back' ? pick(LINES.hintBack) : pick(LINES.hintNone)
-  m.say(free && r !== 'none' ? `${text} ${pick(LINES.hintFree)}` : text, { force: true, mood: 'talk' })
-}
-
-const offerActions = (): MascotAction[] => [
-  { label: `Oui, un indice (${useGame.getState().tokens < HINT_COST ? 'gratuit' : `${HINT_COST} jetons`})`, run: giveHint },
-  { label: 'Non merci', run: () => useMascot.getState().dismiss() },
-]
 
 // Réactions aux événements du jeu.
 function useReactions() {
@@ -178,104 +136,6 @@ function useIdle() {
   }, [])
 }
 
-function useBlink() {
-  const [closed, setClosed] = useState(false)
-  useEffect(() => {
-    if (reducedMotion()) return
-    let t = 0
-    const schedule = () => {
-      t = window.setTimeout(() => {
-        setClosed(true)
-        t = window.setTimeout(() => {
-          setClosed(false)
-          schedule()
-        }, 160)
-      }, 2500 + Math.random() * 3000)
-    }
-    schedule()
-    return () => window.clearTimeout(t)
-  }, [])
-  return closed
-}
-
-/** Réglages de la mascotte (aussi présents dans la fenêtre Pause). */
-export function MascotSettingsForm() {
-  const talk = useMascot((s) => s.talk)
-  const frequency = useMascot((s) => s.frequency)
-  const reduced = useMascot((s) => s.reduced)
-  const update = useMascot((s) => s.update)
-  return (
-    <fieldset className="mascot-settings">
-      <legend>{NAME}</legend>
-      <label className="check">
-        <input type="checkbox" checked={!talk} onChange={(e) => update({ talk: !e.target.checked })} />
-        Se taire (ne parle que si on l’appelle)
-      </label>
-      <label className="range">
-        <span>
-          Fréquence des remarques : <strong>{FREQ_LABEL[frequency - 1]}</strong>
-        </span>
-        <input
-          type="range"
-          min={1}
-          max={5}
-          step={1}
-          value={frequency}
-          disabled={!talk}
-          aria-valuetext={FREQ_LABEL[frequency - 1]}
-          onChange={(e) => update({ frequency: Number(e.target.value) })}
-        />
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={reduced} onChange={(e) => update({ reduced: e.target.checked })} />
-        Réduire la mascotte dans un coin
-      </label>
-    </fieldset>
-  )
-}
-
-function MascotMenu() {
-  const close = useMascot((s) => s.closeMenu)
-  const tokens = useGame((s) => s.tokens)
-  const toggleMap = useGame((s) => s.toggleMap)
-  const first = useRef<HTMLButtonElement>(null)
-  useEffect(() => first.current?.focus(), [])
-  return (
-    <div className="mascot-bubble mascot-menu" role="dialog" aria-label={`Aide du ${NAME}`}>
-      <span className="tag">{NAME.toUpperCase()} · À TON SERVICE</span>
-      <div className="mascot-actions">
-        <button type="button" className="btn" ref={first} onClick={giveHint}>
-          Un indice ({tokens < HINT_COST ? 'gratuit' : `${HINT_COST} jetons`})
-        </button>
-        <button
-          type="button"
-          className="btn ghost"
-          onClick={() => {
-            close()
-            useMascot.getState().say(describeRoom(), { force: true })
-          }}
-        >
-          Que faire ici ?
-        </button>
-        <button
-          type="button"
-          className="btn ghost"
-          onClick={() => {
-            close()
-            toggleMap()
-          }}
-        >
-          Retrouver mon chemin (carte)
-        </button>
-      </div>
-      <MascotSettingsForm />
-      <button type="button" className="btn ghost" onClick={close}>
-        Fermer (Échap)
-      </button>
-    </div>
-  )
-}
-
 function SpeechBubble() {
   const bubble = useMascot((s) => s.bubble)
   const dismiss = useMascot((s) => s.dismiss)
@@ -306,6 +166,18 @@ function SpeechBubble() {
   )
 }
 
+// Image de la planche selon l'humeur.
+function CornerSprite() {
+  const mood = useMascot((s) => s.mood)
+  const bubble = useMascot((s) => s.bubble)
+  const blink = useBlink()
+  if (mood === 'sleep') return <JaloSprite sheet="assis" scale={2} frame={2} />
+  if (mood === 'cheer') return <JaloSprite sheet="marche" scale={2} play duration={0.6} />
+  if (mood === 'worry') return <JaloSprite sheet="parle" scale={2} frame={2} />
+  if (bubble || mood === 'talk') return <JaloSprite sheet="parle" scale={2} play />
+  return <JaloSprite sheet="parle" scale={2} frame={blink ? 3 : 0} />
+}
+
 export function Mascot() {
   const phase = useGame((s) => s.phase)
   const reduced = useMascot((s) => s.reduced)
@@ -313,17 +185,16 @@ export function Mascot() {
   const mood = useMascot((s) => s.mood)
   const pending = useMascot((s) => s.pending)
   const bubble = useMascot((s) => s.bubble)
+  const onStage = useMascot((s) => s.onStage)
   const openMenu = useMascot((s) => s.openMenu)
   const closeMenu = useMascot((s) => s.closeMenu)
   const update = useMascot((s) => s.update)
-  const closed = useBlink()
   useReactions()
   useIdle()
 
-  // accueil à l'entrée, félicitations à la sortie
+  // félicitations à la sortie ; tout se range au retour à l'accueil
   useEffect(() => {
     const m = useMascot.getState()
-    if (phase === 'playing') m.say(pick(LINES.welcome), { priority: 'high' })
     if (phase === 'finished') m.say('Mission accomplie, soldat ! Ton temps est inscrit au classement.', { force: !m.reduced && m.talk, mood: 'cheer' })
     if (phase === 'start') {
       m.dismiss()
@@ -333,21 +204,40 @@ export function Mascot() {
 
   if (phase === 'start') return null
 
+  const live = (
+    <div className="sr-only" role="status" aria-live="polite">
+      {bubble?.text}
+    </div>
+  )
+  const dialog = menu && <JaloDialog />
+
+  // le général est dans le décor : il parle depuis la salle
+  if (onStage && phase === 'playing') {
+    return (
+      <>
+        {live}
+        {dialog}
+      </>
+    )
+  }
+
   if (reduced) {
     return (
-      <button type="button" className="mascot-tab" aria-label={`Afficher le ${NAME}${pending ? ' (il a quelque chose à te dire)' : ''}`} onClick={() => update({ reduced: false })}>
-        <img src={spriteUrl} alt="" width={SPRITE_W} height={SPRITE_H} />
-        {pending && <span className="mascot-pending" aria-hidden="true">!</span>}
-      </button>
+      <>
+        {live}
+        <button type="button" className="mascot-tab" aria-label={`Afficher le ${NAME.toLowerCase()}${pending ? ' (il a quelque chose à te dire)' : ''}`} onClick={() => update({ reduced: false })}>
+          <JaloSprite sheet="portrait" scale={1} />
+          {pending && <span className="mascot-pending" aria-hidden="true">!</span>}
+        </button>
+        {!menu && <SpeechBubble />}
+        {dialog}
+      </>
     )
   }
 
   return (
     <div className={`mascot mood-${mood}`}>
-      {/* sous-titres pour les lecteurs d'écran */}
-      <div className="sr-only" role="status" aria-live="polite">
-        {bubble?.text}
-      </div>
+      {live}
       <button
         type="button"
         className="mascot-btn"
@@ -355,14 +245,9 @@ export function Mascot() {
         aria-label={`${NAME}, la mascotte : ${menu ? 'fermer' : 'ouvrir'} l’aide (H)`}
         onClick={() => (menu ? closeMenu() : openMenu())}
       >
-        <img
-          key={bubble?.id ?? 'calme'}
-          src={closed || mood === 'sleep' ? blinkUrl : spriteUrl}
-          alt=""
-          width={SPRITE_W * SCALE}
-          height={SPRITE_H * SCALE}
-          draggable={false}
-        />
+        <span className="mascot-hop" key={bubble?.id ?? 'calme'}>
+          <CornerSprite />
+        </span>
         {mood === 'sleep' && (
           <span className="zzz" aria-hidden="true">
             z<span>z</span>
@@ -370,7 +255,8 @@ export function Mascot() {
           </span>
         )}
       </button>
-      {menu ? <MascotMenu /> : <SpeechBubble />}
+      {!menu && <SpeechBubble />}
+      {dialog}
     </div>
   )
 }

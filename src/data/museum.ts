@@ -6,13 +6,17 @@
 //   couloir   → devant + à droite (le passage visible sur l'image)
 //   carrefour → à gauche + à droite
 //   impasse   → aucune (demi-tour)
+//   salle     → devant (grande salle vidée, bureau du général Jalo)
+//   salon     → à droite (salon de jeu et sa machine à sous)
+//   echoppe   → devant (le marchand, porte de service)
+// Chaque aile a une échoppe, un salon de jeu et une grande salle, à une place tirée au sort.
 // Le chemin principal traverse les années dans l'ordre (entrée → 4 ailes séparées par
 // des sas → sortie). Chaque bifurcation non choisie par le chemin principal ouvre une
 // branche en cul-de-sac. La disposition change à chaque visite.
 
 import { EVENTS } from './events'
 import { DOOR_CYCLE_MS, DOOR_ORDER } from './doors'
-import { ARCADE_SPOT, FLOOR, MERCHANT_SPOT, SLOTS, SLOT_SPOT, WALLS, type Rel } from './templates'
+import { ARCADE_SPOT, FLOOR, MERCHANT_BAKED, SLOTS, SLOT_BAKED, WALLS, type Rel } from './templates'
 import type { Article, Hotspot, ItemId, Pickup, Station, StyleId, TemplateId, View, ViewId, Wall } from './views'
 import { WING_LIST } from './wings'
 
@@ -23,7 +27,16 @@ export interface Museum {
   total: number
 }
 
-const EXITS: Record<TemplateId, Rel[]> = { porte: ['F'], couloir: ['F', 'R'], carrefour: ['L', 'R'], impasse: [] }
+const EXITS: Record<TemplateId, Rel[]> = {
+  porte: ['F'],
+  couloir: ['F', 'R'],
+  carrefour: ['L', 'R'],
+  impasse: [],
+  salle: ['F'],
+  salon: ['R'],
+  echoppe: ['F'],
+}
+const SPECIAL: TemplateId[] = ['echoppe', 'salon', 'salle'] // salles uniques de chaque aile
 const DX = [0, 1, 0, -1] // 0 = nord, 1 = est, 2 = sud, 3 = ouest
 const DY = [-1, 0, 1, 0]
 const turn = (heading: number, rel: Rel) => (rel === 'F' ? heading : rel === 'R' ? (heading + 1) % 4 : (heading + 3) % 4)
@@ -35,9 +48,12 @@ const HINTS: Record<TemplateId, string> = {
   porte: 'Une porte entrouverte vous fait face.',
   carrefour: 'Deux galeries partent sur les côtés.',
   impasse: "Cul-de-sac. Approchez le curseur du bas de l'écran pour faire demi-tour.",
+  salle: 'Une grande salle vidée de ses œuvres. Le passage continue au fond.',
+  salon: "Une machine à sous trône au milieu du salon. Un passage s'ouvre à droite.",
+  echoppe: "Un marchand a installé son étal ici. La porte de service mène plus loin.",
 }
 
-const image = (t: TemplateId) => `${import.meta.env.BASE_URL}assets/views/${t}.png`
+const asset = (name: string) => `${import.meta.env.BASE_URL}assets/views/${name}.png`
 
 function mulberry32(seed: number) {
   let a = seed >>> 0
@@ -135,6 +151,7 @@ interface Placed {
   pickups: Pickup[]
   stations: Station[]
   doors: Partial<Record<Rel, number>> // portes du temps : décalage du cycle
+  decor: 'a' | 'b'
 }
 
 function tryGenerate(seed: number): Placed[] | null {
@@ -148,6 +165,14 @@ function tryGenerate(seed: number): Placed[] | null {
     return a
   }
   const specs = mainSpecs()
+  // salles uniques imposées : une échoppe, un salon de jeu et une grande salle par aile
+  const forced = new Map<number, TemplateId>()
+  for (const wing of WING_LIST) {
+    const idx = specs.flatMap((s, i) => (s.style === wing.id ? [i] : []))
+    shuffle(idx.slice(1, -1))
+      .slice(0, SPECIAL.length)
+      .forEach((i, k) => forced.set(i, SPECIAL[k]))
+  }
   const used = new Set<string>()
   const placed: Placed[] = new Array(specs.length)
   const branches: { parent: number; rel: Rel; x: number; y: number; dir: number }[] = []
@@ -159,10 +184,11 @@ function tryGenerate(seed: number): Placed[] | null {
     const spec = specs[i]
     used.add(key(x, y))
     if (i === specs.length - 1) {
-      placed[i] = { spec, id: spec.id, template: 'porte', x, y, heading, exits: { F: 'EXIT' }, style: spec.style, year: spec.year, order: i, walls: [], pickups: [], stations: [], doors: {} }
+      placed[i] = { spec, id: spec.id, template: 'porte', x, y, heading, exits: { F: 'EXIT' }, style: spec.style, year: spec.year, order: i, walls: [], pickups: [], stations: [], doors: {}, decor: 'a' }
       return true
     }
-    const templates: TemplateId[] = spec.fixed ? [spec.fixed] : shuffle(['porte', 'couloir', 'couloir', 'carrefour', 'carrefour'])
+    const special = forced.get(i)
+    const templates: TemplateId[] = spec.fixed ? [spec.fixed] : special ? [special] : shuffle(['porte', 'couloir', 'couloir', 'carrefour', 'carrefour'])
     const tried = new Set<string>()
     for (const template of templates) {
       for (const cont of shuffle(EXITS[template])) {
@@ -201,6 +227,7 @@ function tryGenerate(seed: number): Placed[] | null {
             pickups: [],
             stations: [],
             doors: {},
+            decor: 'a',
           }
           return true
         }
@@ -251,6 +278,7 @@ function tryGenerate(seed: number): Placed[] | null {
         pickups: [],
         stations: [],
         doors: {},
+        decor: 'a',
       })
     })
   }
@@ -292,10 +320,16 @@ function decorate(all: Placed[], shuffle: <T>(a: T[]) => T[], rnd: () => number)
 
   // Objets : une seule trouvaille par salle. Le pistolet arrive tôt, le plasma se mérite.
   const used = new Set<ViewId>()
+  // décor A ou B pour chaque salle
+  for (const p of all) p.decor = rnd() < 0.5 ? 'a' : 'b'
+
+  // les salles uniques gardent leur décor dégagé : ni objet, ni borne
+  for (const p of all) if (SPECIAL.includes(p.template)) used.add(p.id)
   const drop = (p: Placed | undefined, item: ItemId) => {
-    if (!p) return
+    const spot = p && FLOOR[p.template]
+    if (!p || !spot) return
     used.add(p.id)
-    p.pickups.push({ id: `${p.id}:${item}`, item, ...FLOOR[p.template] })
+    p.pickups.push({ id: `${p.id}:${item}`, item, ...spot })
   }
   const free = (list: Placed[]) => shuffle(list.filter((p) => !used.has(p.id)))
   const mains = all.filter((p) => p.spec && !p.spec.fixed)
@@ -306,26 +340,18 @@ function decorate(all: Placed[], shuffle: <T>(a: T[]) => T[], rnd: () => number)
   free(mains).slice(0, 4).forEach((p) => drop(p, 'energie'))
   free(annexes).slice(0, 4).forEach((p) => drop(p, 'huile'))
 
-  // Un marchand et une machine à sous par aile, sur le chemin principal,
-  // dans des salles sans mur fissuré ni objet (pour ne rien recouvrir).
-  for (const wing of WING_LIST) {
-    const rooms = shuffle(mains.filter((p) => p.style === wing.id && p.walls.length === 0 && p.pickups.length === 0 && !used.has(p.id)))
-    const [shop, slot] = rooms
-    if (shop) {
-      used.add(shop.id)
-      shop.stations.push({ id: `${shop.id}:marchand`, kind: 'merchant', rect: MERCHANT_SPOT[shop.template] })
-    }
-    if (slot) {
-      used.add(slot.id)
-      slot.stations.push({ id: `${slot.id}:machine`, kind: 'slot', rect: SLOT_SPOT[slot.template] })
-    }
+  // Le marchand de l'échoppe et la machine du salon de jeu sont dessinés dans le décor.
+  for (const p of all) {
+    if (p.template === 'echoppe') p.stations.push({ id: `${p.id}:marchand`, kind: 'merchant', rect: MERCHANT_BAKED, baked: true })
+    if (p.template === 'salon')
+      p.stations.push({ id: `${p.id}:machine`, kind: 'slot', rect: SLOT_BAKED.rect, baked: true, extra: { rect: SLOT_BAKED.lever, label: 'Tirer le levier' } })
   }
 
   // Une borne d'arcade casse-briques (défi Capgemini « Casse-site ») dans l'aile du Présent.
-  const arcade = shuffle(mains.filter((p) => p.style === 'present' && p.walls.length === 0 && !used.has(p.id)))[0]
+  const arcade = shuffle(mains.filter((p) => p.style === 'present' && p.walls.length === 0 && ARCADE_SPOT[p.template] && !used.has(p.id)))[0]
   if (arcade) {
     used.add(arcade.id)
-    arcade.stations.push({ id: `${arcade.id}:arcade`, kind: 'arcade', rect: ARCADE_SPOT[arcade.template] })
+    arcade.stations.push({ id: `${arcade.id}:arcade`, kind: 'arcade', rect: ARCADE_SPOT[arcade.template]! })
   }
 
   // Portes du temps : deux par aile, sur des sorties menant à une salle du chemin principal.
@@ -367,7 +393,7 @@ function toView(p: Placed): View {
   const slotOf: Record<Rel, string> = { F: 'forward', R: p.template === 'carrefour' ? 'right' : 'side', L: 'left' }
   ;(Object.entries(p.exits) as [Rel, ViewId | 'EXIT'][]).forEach(([rel, to]) => {
     const slot = slots[slotOf[rel]]
-    const label = p.template === 'porte' && rel === 'F' ? 'Ouvrir la porte' : LABELS[rel]
+    const label = (p.template === 'porte' || p.template === 'echoppe') && rel === 'F' ? 'Ouvrir la porte' : LABELS[rel]
     hotspots.push(
       to === 'EXIT'
         ? { id: rel, kind: 'exit', label: 'Sortir du musée', aria: 'Sortir du musée', icon: slot.icon, rect: slot.rect }
@@ -385,7 +411,10 @@ function toView(p: Placed): View {
     tag: isAnnex ? `ANNEXE${p.year ? ` · ${p.year}` : ''}` : p.spec!.tag,
     title: isAnnex ? 'Salle annexe' : p.spec!.title,
     hint: p.spec?.hint ?? HINTS[p.template],
-    image: image(p.template),
+    image: asset(`${p.template}-${p.decor}`),
+    overlay: p.template === 'echoppe' ? asset(`echoppe-${p.decor}-marchand`) : undefined,
+    decor: p.decor,
+    host: p.id === 'entree' ? 'greet' : p.template === 'salle' ? 'desk' : undefined,
     cell: { x: p.x, y: p.y },
     heading: p.heading,
     order: p.spec ? p.order : undefined,

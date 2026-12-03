@@ -1,15 +1,26 @@
-// Répliques du Général Jalapeño. Ton : un vieux général d'antan, bienveillant et un peu
-// pompeux, qui tutoie les visiteurs (« soldat »). Plusieurs variantes pour ne pas radoter.
+// Répliques du général Jalo, gardien en chef du musée. Ton : un vieux général d'antan,
+// bienveillant et un peu pompeux, qui tutoie les visiteurs (« soldat »). Plusieurs
+// variantes pour ne pas radoter.
 import type { WingId } from './views'
 
 export const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]
 
-export const NAME = 'Général Jalapeño'
+export const NAME = 'Général Jalo'
 
 export const LINES = {
-  welcome: [
-    'Bienvenue au musée, soldat ! Je suis le Général Jalapeño. Perdu ? Clique sur moi ou appuie sur H.',
+  // dialogue d'accueil dans le hall (il arrive en marchant)
+  greet: [
+    'Halte-là ! Général Jalo, gardien en chef de ce musée.',
+    'Quarante ans d’inventions t’attendent, de 2006 à 2046. Le chronomètre tourne : trouve la sortie au plus vite !',
+    'Perdu en route ? Clique sur moi dans le coin de l’écran, ou appuie sur H. Bonne visite, soldat !',
   ],
+  greetBark: 'Halte-là, visiteur !',
+  // à son bureau, dans les grandes salles vidées
+  desk: [
+    ['Ah, un visiteur ! Asseyez-vous, il n’y a plus rien à voir ici.', 'Toutes les œuvres ont disparu en une seule nuit. L’enquête piétine.'],
+    ['Encore toi ! Cette salle a été vidée, mais mon bureau reste ouvert.', 'Un général ne quitte jamais son poste. Même quand il n’y a plus rien à garder.'],
+  ],
+  deskBark: 'Psst… par ici !',
   wing: {
     archives: ['Les Archives, 2006 à 2015 ! Smartphones, réseaux sociaux… De mon temps, on envoyait des pigeons.'],
     present: ['Le Présent ! Ouvre l’œil : une borne d’arcade se cache dans cette aile.', 'Le Présent, enfin. Ce que tu vis tous les jours, mais rangé dans des vitrines.'],

@@ -6,7 +6,7 @@ import { STYLES, WING_LIST } from '../data/wings'
 import { formatTime, loadEntries } from '../leaderboard'
 import { edgeKey, useGame } from '../store'
 import { BreakoutDialog } from './Breakout'
-import { MascotSettingsForm } from './Mascot'
+import { MascotSettingsForm } from './MascotSettings'
 import { ItemIcon } from './ItemIcon'
 import { Pixel } from './Pixel'
 import { MERCHANT, SYMBOL_SPRITES } from '../data/sprites'
@@ -527,7 +527,7 @@ function PauseDialog() {
         <MascotSettingsForm />
         <span className="cartel-meta">Portes du temps : leur badge change toutes les 3 s (calme, miroir, téléport, saut ±).</span>
         <span className="cartel-meta">Jetons : fiches lues, nouvelles ailes, passages dérobés. Jeu sans argent réel.</span>
-        <span className="cartel-meta">H ou Ctrl+K : appeler le Général Jalapeño (indice, aide)</span>
+        <span className="cartel-meta">H ou Ctrl+K : appeler le général Jalo (indice, aide)</span>
         <span className="cartel-meta">M : carte · I : inventaire · F / clic droit : viser · Retour arrière : demi-tour · Échap : pause</span>
         <div className="row">
           <button type="button" className="btn ghost" onClick={() => openLeaderboard()}>

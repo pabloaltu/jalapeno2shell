@@ -5,7 +5,8 @@
 export type ViewId = string
 export type WingId = 'archives' | 'present' | 'horizon' | 'speculatif'
 export type StyleId = WingId | 'passage' // « passage » = entrée et sas entre deux ailes
-export type TemplateId = 'couloir' | 'porte' | 'carrefour' | 'impasse'
+// salle = grande salle d'exposition vidée (bureau du général), salon = salon de jeu, echoppe = marchand
+export type TemplateId = 'couloir' | 'porte' | 'carrefour' | 'impasse' | 'salle' | 'salon' | 'echoppe'
 export type IconName = 'forward' | 'left' | 'right' | 'back' | 'door' | 'eye'
 
 export type ArticleKind = 'info' | 'placeholder' | 'reel' | 'prospective' | 'fiction'
@@ -57,11 +58,13 @@ export interface Wall {
   to?: ViewId
 }
 
-// Marchand ou machine à sous posé dans une salle.
+// Marchand, machine à sous ou borne d'arcade posé dans une salle.
 export interface Station {
   id: string
   kind: 'merchant' | 'slot' | 'arcade'
   rect: Rect
+  baked?: boolean // déjà dessiné dans le décor (échoppe, salon de jeu) : pas de sprite
+  extra?: { rect: Rect; label: string } // seconde zone cliquable (levier de la machine)
 }
 
 export interface View {
@@ -73,6 +76,9 @@ export interface View {
   title: string
   hint: string
   image: string
+  overlay?: string // calque animé au-dessus du décor (marchand de l'échoppe)
+  decor: 'a' | 'b'
+  host?: 'greet' | 'desk' // le général Jalo est dans la salle : il accueille, ou il est assis à son bureau
   cell: { x: number; y: number } // position sur la grille du labyrinthe
   heading: number // orientation du visiteur dans la salle : 0 nord, 1 est, 2 sud, 3 ouest
   order?: number // rang sur le chemin principal (absent pour les annexes)
