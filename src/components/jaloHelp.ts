@@ -46,8 +46,9 @@ export function wingIntel(): string {
     return d > 0 ? `${name} est ${plural(d, 'salle')} plus loin` : `${name} est derrière toi`
   }
   const facts = [where('echoppe', 'l’échoppe du marchand'), where('salon', 'le salon de jeu')].filter(Boolean)
-  const start = left > 0 ? `Encore ${plural(left, 'salle')} avant le sas de cette aile.` : 'Le sas vers l’aile suivante est tout proche.'
-  return `Un renseignement, entre nous : ${start}${facts.length ? ` Et ${facts.join(', ')}.` : ''}`
+  const start = left > 0 ? `encore ${plural(left, 'salle')} avant le sas de cette aile.` : 'le sas vers l’aile suivante est tout proche.'
+  const more = facts.join(', ')
+  return `Un renseignement, entre nous : ${start}${more ? ` ${more[0].toUpperCase()}${more.slice(1)}.` : ''}`
 }
 
 /** Indice payant (gratuit si l'on est à court) : le passage du chemin principal clignote. */

@@ -6,6 +6,7 @@ import type { WingId } from './views'
 export const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]
 
 export const NAME = 'Général Jalo'
+export const NAME_LC = 'général Jalo' // au milieu d'une phrase
 
 export const LINES = {
   // dialogue d'accueil dans le hall (il arrive en marchant)

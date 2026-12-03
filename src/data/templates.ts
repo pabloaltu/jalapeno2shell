@@ -34,8 +34,9 @@ export const SLOTS = {
   },
   // salon de jeu : passage sur le bord droit, tableau sur le bord gauche
   salon: {
-    side: { rect: { x: 1190, y: 60, w: 90, h: 560 }, icon: 'right' },
-    art: { rect: { x: 0, y: 96, w: 82, h: 400 }, icon: 'eye' },
+    // le passage est sur le bord : zone élargie pour rester atteignable malgré le zoom de la caméra
+    side: { rect: { x: 1090, y: 60, w: 190, h: 560 }, icon: 'right' },
+    art: { rect: { x: 0, y: 96, w: 130, h: 400 }, icon: 'eye' },
   },
   // échoppe : porte de service derrière l'étal, fioles sur le comptoir
   echoppe: {

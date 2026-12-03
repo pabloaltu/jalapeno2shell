@@ -51,6 +51,7 @@ interface MascotState extends MascotSettings {
   lines: string[] // répliques du dialogue (« Suite » pour avancer)
   index: number
   onStage: boolean // le général est dans le décor de la salle (accueil, bureau)
+  hold: boolean // la bulle est survolée : elle ne s'efface pas
   pending: boolean // message manqué pendant que la mascotte est réduite
   mood: Mood
   lastSpoke: number
@@ -62,6 +63,7 @@ interface MascotState extends MascotSettings {
   next: () => void
   answer: (text: string) => void
   setOnStage: (on: boolean) => void
+  setHold: (on: boolean) => void
   update: (patch: Partial<MascotSettings>) => void
 }
 
@@ -81,6 +83,7 @@ export const useMascot = create<MascotState>()((set, get) => {
     lines: [],
     index: 0,
     onStage: false,
+    hold: false,
     pending: false,
     mood: 'idle',
     lastSpoke: 0,
@@ -108,6 +111,7 @@ export const useMascot = create<MascotState>()((set, get) => {
     next: () => set((s) => ({ index: Math.min(s.lines.length - 1, s.index + 1) })),
     answer: (text) => set({ lines: [text], index: 0 }),
     setOnStage: (onStage) => set({ onStage }),
+    setHold: (hold) => set({ hold }),
     update: (patch) => {
       set({ ...patch, ...(patch.reduced ? { bubble: null } : {}), ...(patch.reduced === false ? { pending: false } : {}) })
       save()

@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
-import { LINES, NAME, pick } from '../data/mascotLines'
+import { useEffect } from 'react'
+import { LINES, NAME, NAME_LC, pick } from '../data/mascotLines'
 import type { WingId } from '../data/views'
 import { onGameEvent, type GameEvent } from '../events'
 import { useMascot } from '../mascot'
 import { useGame } from '../store'
-import { JaloDialog, JaloSprite, useBlink } from './Jalo'
+import { JaloDialog, JaloSprite } from './Jalo'
+import { useBlink } from './useBlink'
 import { offerActions } from './jaloHelp'
 
 // Général Jalo (défi CESI « Mascotte d'antan ») : il réagit à ce qui se passe, propose
@@ -139,16 +140,10 @@ function useIdle() {
 function SpeechBubble() {
   const bubble = useMascot((s) => s.bubble)
   const dismiss = useMascot((s) => s.dismiss)
-  const [hover, setHover] = useState(false)
-  // disparition automatique, le temps de lire (sauf si on survole ou si une réponse est attendue)
-  useEffect(() => {
-    if (!bubble || bubble.sticky || hover) return
-    const t = window.setTimeout(dismiss, 2500 + bubble.text.length * 55)
-    return () => window.clearTimeout(t)
-  }, [bubble, hover, dismiss])
+  const setHold = useMascot((s) => s.setHold)
   if (!bubble) return null
   return (
-    <div className="mascot-bubble" key={bubble.id} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+    <div className="mascot-bubble" key={bubble.id} onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)}>
       <p>{bubble.text}</p>
       {bubble.actions && (
         <div className="mascot-actions">
@@ -164,6 +159,19 @@ function SpeechBubble() {
       </button>
     </div>
   )
+}
+
+// Les bulles s'effacent le temps de les lire (sauf survolées ou en attente d'une réponse),
+// qu'elles soient dans le coin ou dans le décor.
+function useBubbleTimer() {
+  const bubble = useMascot((s) => s.bubble)
+  const hold = useMascot((s) => s.hold)
+  const dismiss = useMascot((s) => s.dismiss)
+  useEffect(() => {
+    if (!bubble || bubble.sticky || hold) return
+    const t = window.setTimeout(dismiss, 2500 + bubble.text.length * 55)
+    return () => window.clearTimeout(t)
+  }, [bubble, hold, dismiss])
 }
 
 // Image de la planche selon l'humeur.
@@ -191,6 +199,7 @@ export function Mascot() {
   const update = useMascot((s) => s.update)
   useReactions()
   useIdle()
+  useBubbleTimer()
 
   // félicitations à la sortie ; tout se range au retour à l'accueil
   useEffect(() => {
@@ -225,7 +234,7 @@ export function Mascot() {
     return (
       <>
         {live}
-        <button type="button" className="mascot-tab" aria-label={`Afficher le ${NAME.toLowerCase()}${pending ? ' (il a quelque chose à te dire)' : ''}`} onClick={() => update({ reduced: false })}>
+        <button type="button" className="mascot-tab" aria-label={`Afficher le ${NAME_LC}${pending ? ' (il a quelque chose à te dire)' : ''}`} onClick={() => update({ reduced: false })}>
           <JaloSprite sheet="portrait" scale={1} />
           {pending && <span className="mascot-pending" aria-hidden="true">!</span>}
         </button>
