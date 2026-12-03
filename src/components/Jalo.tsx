@@ -3,11 +3,12 @@ import assisUrl from '../assets/mascot/jalo-assis.png'
 import marcheUrl from '../assets/mascot/jalo-marche.png'
 import parleUrl from '../assets/mascot/jalo-parle.png'
 import portraitUrl from '../assets/mascot/jalo-portrait.png'
-import { LINES, NAME, pick } from '../data/mascotLines'
+import { LINES, NAME, NAME_LC, pick } from '../data/mascotLines'
 import { useMascot } from '../mascot'
 import { useGame } from '../store'
 import { describeRoom, giveHint, hintLabel, wingIntel } from './jaloHelp'
 import { MascotSettingsForm } from './MascotSettings'
+import { useBlink } from './useBlink'
 
 // Le général Jalo, dessiné en planches de 4 images (pixels natifs) :
 //   parle   : sourire, bouche entrouverte, bouche ouverte, yeux fermés
@@ -37,27 +38,6 @@ export function JaloSprite({ sheet, scale, play = false, frame = 0, duration = 0
     backgroundPosition: play ? undefined : `${-frame * w}px 0`,
   } as CSSProperties
   return <div className={`spr${play ? ' play' : ''}`} style={style} aria-hidden="true" />
-}
-
-/** Clignement des yeux de temps en temps (image « yeux fermés »). */
-export function useBlink() {
-  const [closed, setClosed] = useState(false)
-  useEffect(() => {
-    if (reducedMotion()) return
-    let t = 0
-    const schedule = () => {
-      t = window.setTimeout(() => {
-        setClosed(true)
-        t = window.setTimeout(() => {
-          setClosed(false)
-          schedule()
-        }, 160)
-      }, 2500 + Math.random() * 3000)
-    }
-    schedule()
-    return () => window.clearTimeout(t)
-  }, [])
-  return closed
 }
 
 /** Portrait qui parle le temps de « dire » le texte, puis sourit et cligne des yeux. */
@@ -108,7 +88,7 @@ export function JaloStage({ host }: { host: 'greet' | 'desk' }) {
       <button
         type="button"
         className="jhot"
-        aria-label={`Parler au ${NAME.toLowerCase()}`}
+        aria-label={`Parler au ${NAME_LC}`}
         onClick={(e) => {
           e.stopPropagation() // pas de tir sur le général
           openMenu(script())
@@ -116,7 +96,7 @@ export function JaloStage({ host }: { host: 'greet' | 'desk' }) {
       >
         <JaloSprite sheet={host === 'desk' ? 'assis' : 'parle'} scale={3} play duration={host === 'desk' ? 0.9 : 0.72} />
       </button>
-      {talk && !menu && <div className="jalo-say">{text}</div>}
+      {talk && !menu && <div className={`jalo-say${text.length > 28 ? ' long' : ''}`}>{text}</div>}
     </div>
   )
 }
@@ -138,7 +118,7 @@ export function JaloDialog() {
   useEffect(() => first.current?.focus(), [line])
 
   return (
-    <div className="jalo-dialog" role="dialog" aria-label={`Le ${NAME.toLowerCase()} vous parle`}>
+    <div className="jalo-dialog" role="dialog" aria-label={`Le ${NAME_LC} vous parle`}>
       <div className="jalo-portrait">
         <TalkingPortrait key={`${index}:${line}`} text={line} />
       </div>
