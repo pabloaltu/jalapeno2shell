@@ -1,9 +1,8 @@
 import { useEffect, useRef } from 'react'
-import { GRID, GROUP_FOOTPRINT, VIEWS, VIEW_IDS } from '../data/museum'
-import type { Article, ArticleKind, WingId } from '../data/views'
-import { WING_LIST } from '../data/wings'
+import type { Article, ArticleKind, View } from '../data/views'
+import { STYLES, WING_LIST } from '../data/wings'
 import { formatTime, loadEntries } from '../leaderboard'
-import { useGame } from '../store'
+import { edgeKey, useGame } from '../store'
 
 const KIND_LABEL: Record<ArticleKind, string> = {
   info: 'INFO',
@@ -37,53 +36,100 @@ function CartelDialog({ article }: { article: Article }) {
   )
 }
 
+// Carte progressive : seulement les salles visitées et les passages empruntés.
+// Elle sert à revenir sur ses pas (chemin du retour en vert), pas à trouver la suite.
 function MapDialog() {
   const close = useGame((s) => s.closeOverlay)
+  const museum = useGame((s) => s.museum)
   const visited = useGame((s) => s.visited)
+  const edges = useGame((s) => s.edges)
+  const history = useGame((s) => s.history)
   const current = useGame((s) => s.current)
+  const ms = useGame((s) => s.elapsedMs)
   const btn = useFocusOnMount<HTMLButtonElement>()
-  const S = 34
-  const G = 5
-  const w = GRID.cols * (S + G)
-  const h = GRID.rows * (S + G)
-  const seen = VIEW_IDS.filter((id) => visited.includes(id))
+
+  const rooms = visited.map((id) => museum.views[id])
+  const xs = rooms.map((r) => r.cell.x)
+  const ys = rooms.map((r) => r.cell.y)
+  const minX = Math.min(...xs)
+  const minY = Math.min(...ys)
+  const cols = Math.max(...xs) - minX + 1
+  const rows = Math.max(...ys) - minY + 1
+  const S = Math.max(12, Math.min(40, Math.floor(Math.min(860 / cols, 420 / rows) / 1.3)))
+  const step = S * 1.3
+  const pad = S / 2
+  const w = pad * 2 + (cols - 1) * step + S
+  const h = pad * 2 + (rows - 1) * step + S
+  const cx = (v: View) => pad + (v.cell.x - minX) * step + S / 2
+  const cy = (v: View) => pad + (v.cell.y - minY) * step + S / 2
+
+  const trail = [...history, current]
+  const back = new Set(trail.slice(1).map((id, i) => edgeKey(trail[i], id)))
+  const here = museum.views[current]
+  const r = S * 0.3
+
   return (
     <div className="veil veil-map" onClick={close}>
-      <div className="mapdlg" role="dialog" aria-modal="true" aria-label="Carte des salles visitées" onClick={(e) => e.stopPropagation()}>
-        <span className="tag">CARTE · {seen.length} SALLE(S) VISITÉE(S)</span>
-        <div className="mapgrid">
+      <div className="mapdlg" role="dialog" aria-modal="true" aria-label="Carte des salles visitées et temps" onClick={(e) => e.stopPropagation()}>
+        <div className="maphead">
+          <span className="tag">CARTE · {visited.length} SALLE(S) VISITÉE(S)</span>
+          <span className="maptime">
+            <span className="tag">TEMPS</span> {formatTime(ms)}
+          </span>
+        </div>
+        <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} shapeRendering="crispEdges" aria-hidden="true">
+          {edges.map((e) => {
+            const [a, b] = e.split('|').map((id) => museum.views[id])
+            return (
+              <line
+                key={e}
+                x1={cx(a)}
+                y1={cy(a)}
+                x2={cx(b)}
+                y2={cy(b)}
+                stroke={back.has(e) ? '#6fd04a' : '#5c4862'}
+                strokeWidth={Math.max(3, S * 0.28)}
+              />
+            )
+          })}
+          {rooms.map((v) => (
+            <rect
+              key={v.id}
+              x={cx(v) - S / 2}
+              y={cy(v) - S / 2}
+              width={S}
+              height={S}
+              fill={STYLES[v.style].accent}
+              stroke={v.id === current ? '#c8ff9a' : '#12050c'}
+              strokeWidth={v.id === current ? 4 : 2}
+            />
+          ))}
+          <text x={cx(museum.views[museum.entry])} y={cy(museum.views[museum.entry]) + S * 0.18} textAnchor="middle" fontFamily="Silkscreen, monospace" fontSize={S * 0.5} fill="#12050c">
+            E
+          </text>
+          <polygon
+            points={`0,${-r} ${r * 0.85},${r * 0.75} ${-r * 0.85},${r * 0.75}`}
+            transform={`translate(${cx(here)} ${cy(here)}) rotate(${here.heading * 90})`}
+            fill="#12050c"
+          />
+        </svg>
+        <div className="legend">
+          <span>
+            <i className="swatch" style={{ background: '#6fd04a' }} /> chemin du retour
+          </span>
+          <span>E : entrée</span>
+          <span>▲ : vous</span>
           {WING_LIST.map((wing) => (
-            <div key={wing.id} className="mapwing" style={{ borderColor: wing.accent }}>
-              <span className="tag" style={{ color: wing.accent }}>
-                {wing.name.toUpperCase()}
-              </span>
-              <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} shapeRendering="crispEdges" aria-hidden="true">
-                {GROUP_FOOTPRINT[wing.id as WingId].map(({ x, y }) => (
-                  <rect key={`${x},${y}`} x={x * (S + G)} y={y * (S + G)} width={S} height={S} fill="rgba(68,50,74,.35)" />
-                ))}
-                {seen
-                  .filter((id) => VIEWS[id].group === wing.id)
-                  .map((id) => (
-                    <rect
-                      key={id}
-                      x={VIEWS[id].cell.x * (S + G)}
-                      y={VIEWS[id].cell.y * (S + G)}
-                      width={S}
-                      height={S}
-                      fill="#c0303a"
-                      stroke={id === current ? '#c8ff9a' : '#12050c'}
-                      strokeWidth="4"
-                    />
-                  ))}
-              </svg>
-            </div>
+            <span key={wing.id}>
+              <i className="swatch" style={{ background: wing.accent }} /> {wing.name}
+            </span>
           ))}
         </div>
         <ul className="sr-only">
-          {seen.map((id) => (
-            <li key={id}>
-              {VIEWS[id].tag} : {VIEWS[id].title}
-              {id === current ? ' (vous êtes ici)' : ''}
+          {rooms.map((v) => (
+            <li key={v.id}>
+              {v.tag} : {v.title}
+              {v.id === current ? ' (vous êtes ici)' : ''}
             </li>
           ))}
         </ul>

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { ENTRY_VIEW, VIEWS } from './data/museum'
+import { generateMuseum, randomSeed, type Museum } from './data/museum'
 import type { Article, StyleId, ViewId } from './data/views'
 import { addEntry } from './leaderboard'
 
@@ -41,11 +41,15 @@ const write = (key: string, value: string) => {
   }
 }
 
-const fresh = () => ({
+export const edgeKey = (a: ViewId, b: ViewId) => (a < b ? `${a}|${b}` : `${b}|${a}`)
+
+const fresh = (museum: Museum = generateMuseum(randomSeed())) => ({
   phase: 'start' as Phase,
-  current: ENTRY_VIEW,
+  museum,
+  current: museum.entry,
   history: [] as ViewId[],
-  visited: [ENTRY_VIEW] as ViewId[],
+  visited: [museum.entry] as ViewId[],
+  edges: [] as string[], // passages empruntés (pour la carte)
   oil: OIL_START,
   elapsedMs: 0,
   clicks: 0,
@@ -85,22 +89,25 @@ export const useGame = create<GameState>()((set, get) => ({
     const name = rawName.trim().slice(0, NAME_MAX)
     if (!name) return false
     write(NAME_KEY, name)
-    set({ ...fresh(), playerName: name, phase: 'playing' })
+    // nouveau labyrinthe à chaque visite
+    set({ ...fresh(generateMuseum(randomSeed())), playerName: name, phase: 'playing' })
     return true
   },
 
   tick: (dt) => set((s) => ({ elapsedMs: s.elapsedMs + dt })),
 
   goTo: (id) => {
-    const { current, history, visited, oil, seenStyles } = get()
-    if (id === current || !VIEWS[id]) return
+    const { current, history, visited, oil, seenStyles, museum, edges } = get()
+    if (id === current || !museum.views[id]) return
     const isNew = !visited.includes(id)
-    const style = VIEWS[id].style
+    const style = museum.views[id].style
+    const edge = edgeKey(current, id)
     const announce = style !== 'passage' && !seenStyles.includes(style)
     set((s) => ({
       current: id,
       history: [...history, current],
       visited: isNew ? [...visited, id] : visited,
+      edges: edges.includes(edge) ? edges : [...edges, edge],
       oil: isNew ? Math.max(0, oil - OIL_COST) : oil,
       overlay: null,
       clicks: s.clicks + 1,

@@ -1,6 +1,6 @@
 // Types du musée. Chaque « vue » est une image pixel-art 1280×720 avec des zones
-// cliquables (hotspots) exprimées en pixels dans ce repère. Les salles elles-mêmes
-// sont générées dans museum.ts à partir de gabarits (templates.ts).
+// cliquables (hotspots) exprimées en pixels dans ce repère. Les salles sont générées
+// aléatoirement dans museum.ts à partir de gabarits (templates.ts).
 
 export type ViewId = string
 export type WingId = 'archives' | 'present' | 'horizon' | 'speculatif'
@@ -44,13 +44,13 @@ export interface View {
   id: ViewId
   template: TemplateId
   style: StyleId
-  group: WingId // carte (minimap) à laquelle la salle appartient
   year?: number
   tag: string // « ARCHIVES · 2006 »
   title: string
   hint: string
   image: string
-  cell: { x: number; y: number }
+  cell: { x: number; y: number } // position sur la grille du labyrinthe
+  heading: number // orientation du visiteur dans la salle : 0 nord, 1 est, 2 sud, 3 ouest
   deadEnd: boolean
   hotspots: Hotspot[]
 }

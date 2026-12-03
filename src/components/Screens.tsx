@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { TOTAL_ROOMS } from '../data/museum'
+import { YEARS } from '../data/museum'
 import { formatTime } from '../leaderboard'
 import { NAME_MAX, useGame } from '../store'
 
@@ -23,7 +23,7 @@ export function StartScreen() {
         <span className="tag">JALAPEÑO2SHELL · 2006 → 2046</span>
         <h1 className="cartel-title big">Musée-labyrinthe</h1>
         <p className="cartel-text">
-          Quarante ans d’innovation, {TOTAL_ROOMS} salles. Trouvez la sortie le plus vite possible et inscrivez votre temps au classement.
+          De 2006 à 2046 : {YEARS} années d’innovation, un labyrinthe différent à chaque visite. Trouvez la sortie le plus vite possible et inscrivez votre temps au classement.
         </p>
         <label className="field">
           <span>Votre nom</span>
@@ -64,6 +64,7 @@ export function EndScreen() {
   const name = useGame((s) => s.playerName)
   const reset = useGame((s) => s.reset)
   const openLeaderboard = useGame((s) => s.openLeaderboard)
+  const total = useGame((s) => s.museum.total)
   if (!result) return null
   return (
     <div className="screen" style={{ backgroundImage: `url(${BG})` }}>
@@ -75,7 +76,7 @@ export function EndScreen() {
           {formatTime(result.ms)}
         </p>
         <p className="cartel-meta">
-          Rang n°{result.rank} · {result.rooms} salles sur {TOTAL_ROOMS} · {result.clicks} actions
+          Rang n°{result.rank} · {result.rooms} salles sur {total} · {result.clicks} actions
         </p>
         <div className="row">
           <button type="button" className="btn ghost" onClick={() => openLeaderboard(result.at)}>

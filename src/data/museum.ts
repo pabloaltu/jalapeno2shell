@@ -1,229 +1,301 @@
-// Génération du musée : entrée → 4 ailes de 10 salles (une par année, 2006–2046),
-// reliées par 3 sas de transition → sortie. Les carrefours ouvrent sur des annexes
-// (impasses facultatives). Tout est dérivé de données : ajouter du contenu = éditer events.ts.
+// Génération aléatoire (avec graine) du musée-labyrinthe sur une grille.
+//
+// Le visiteur a une orientation. Chaque image impose ses sorties, relatives à cette
+// orientation, pour que ce qu'on voit corresponde à ce qu'on peut faire :
+//   porte     → devant
+//   couloir   → devant + à droite (le passage visible sur l'image)
+//   carrefour → à gauche + à droite
+//   impasse   → aucune (demi-tour)
+// Le chemin principal traverse les années dans l'ordre (entrée → 4 ailes séparées par
+// des sas → sortie). Chaque bifurcation non choisie par le chemin principal ouvre une
+// branche en cul-de-sac. La disposition change à chaque visite.
 
 import { EVENTS } from './events'
 import { SLOTS } from './templates'
-import type { Article, Hotspot, TemplateId, View, ViewId, WingId, StyleId } from './views'
-import { STYLES, WING_LIST } from './wings'
+import type { Article, Hotspot, StyleId, TemplateId, View, ViewId } from './views'
+import { WING_LIST } from './wings'
 
-const image = (t: TemplateId) => `${import.meta.env.BASE_URL}assets/views/${t}.png`
+export interface Museum {
+  seed: number
+  views: Record<ViewId, View>
+  entry: ViewId
+  total: number
+}
 
-// Cycle de gabarits d'une aile ; la dernière salle est toujours une porte vers le sas.
-const CYCLE: TemplateId[] = ['couloir', 'porte', 'carrefour']
+type Rel = 'F' | 'R' | 'L'
+const EXITS: Record<TemplateId, Rel[]> = { porte: ['F'], couloir: ['F', 'R'], carrefour: ['L', 'R'], impasse: [] }
+const DX = [0, 1, 0, -1] // 0 = nord, 1 = est, 2 = sud, 3 = ouest
+const DY = [-1, 0, 1, 0]
+const turn = (heading: number, rel: Rel) => (rel === 'F' ? heading : rel === 'R' ? (heading + 1) % 4 : (heading + 3) % 4)
+const key = (x: number, y: number) => `${x},${y}`
 const LAST_YEAR = 2046
 
 const HINTS: Record<TemplateId, string> = {
-  couloir: 'Cliquez au fond pour avancer.',
-  porte: 'La porte du fond est entrouverte. Cliquez dessus.',
-  carrefour: "Deux galeries : l'une poursuit la visite, l'autre mène à une annexe.",
-  impasse: "Cul-de-sac. Utilisez « Faire demi-tour » en bas de l'écran.",
+  couloir: "Le couloir continue au fond ; un passage s'ouvre à droite.",
+  porte: 'Une porte entrouverte vous fait face.',
+  carrefour: 'Deux galeries partent sur les côtés.',
+  impasse: "Cul-de-sac. Approchez le curseur du bas de l'écran pour faire demi-tour.",
 }
 
-interface Spec {
+const image = (t: TemplateId) => `${import.meta.env.BASE_URL}assets/views/${t}.png`
+
+function mulberry32(seed: number) {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+// ---------- Contenu du chemin principal (ordre chronologique) ----------
+interface MainSpec {
   id: ViewId
-  template: TemplateId
   style: StyleId
-  group: WingId
   year?: number
   tag: string
   title: string
-  hint: string
+  hint?: string
   article: Article
-  next?: ViewId | 'EXIT'
-  branch?: ViewId
-  branchSide?: 'left' | 'right'
-  isAlcove?: boolean
+  fixed?: TemplateId // entrée, sas et sortie sont des portes
+  exit?: boolean // la porte de cette salle termine la visite
 }
 
-const infoArticle = (year: number, title: string, meta: string, text: string): Article => ({
-  year,
-  title,
-  meta,
-  text,
-  kind: 'info',
-})
+const info = (year: number, title: string, meta: string, text: string): Article => ({ year, title, meta, text, kind: 'info' })
 
-const chain: Spec[] = []
-const alcoves: Spec[] = []
-
-chain.push({
-  id: 'entree',
-  template: 'porte',
-  style: 'passage',
-  group: 'archives',
-  tag: 'ENTRÉE',
-  title: "Hall d'entrée",
-  hint: 'Bienvenue. Cliquez sur la porte pour commencer la visite.',
-  article: infoArticle(2026, "Bienvenue au musée de l'innovation de Jalapville", 'Hall d’entrée', 'Quarante ans d’inventions, de 2006 à 2046. Avancez de salle en salle jusqu’à la sortie : votre temps sera enregistré.'),
-})
-
-let carrefourCount = 0
-
-WING_LIST.forEach((w, wi) => {
-  if (wi > 0) {
-    const prev = WING_LIST[wi - 1]
-    chain.push({
-      id: `sas-${prev.id}-${w.id}`,
-      template: 'porte',
+function mainSpecs(): MainSpec[] {
+  const list: MainSpec[] = [
+    {
+      id: 'entree',
       style: 'passage',
-      group: w.id,
-      tag: `SAS · ${w.startYear - 1} → ${w.startYear}`,
-      title: `Sas vers l'aile ${w.name}`,
-      hint: 'Un sas entre deux époques. Cliquez sur la porte.',
-      article: infoArticle(w.startYear, `Vers l'aile ${w.name}`, `${prev.name} → ${w.name}`, `Vous quittez l'aile ${prev.name} (${prev.range}) pour l'aile ${w.name} (${w.range}) : ${w.tone}.`),
-    })
-  }
-
-  // une salle par année : jusqu'au début de l'aile suivante (le Présent couvre 2016–2026)
-  const count = (WING_LIST[wi + 1]?.startYear ?? LAST_YEAR + 1) - w.startYear
-  Array.from({ length: count }, (_, i): TemplateId => (i === count - 1 ? 'porte' : CYCLE[i % CYCLE.length])).forEach((template, i) => {
-    const year = w.startYear + i
-    const ev = EVENTS[year]
-    const kind: Article['kind'] = ev ? (w.id === 'speculatif' ? 'fiction' : 'prospective') : 'placeholder'
-    const article: Article = ev
-      ? { year, title: ev.title, meta: `${w.name} · ${year}`, text: ev.text, kind }
-      : {
-          year,
-          title: `Fiche ${year}`,
-          meta: `${w.name} · ${year}`,
-          text: 'Le contenu de cette année sera ajouté prochainement.',
-          kind,
-        }
-    const id = `${w.id}-${year}`
-    const spec: Spec = {
-      id,
-      template,
-      style: w.id,
-      group: w.id,
-      year,
-      tag: `${w.name.toUpperCase()} · ${year}`,
-      title: ev ? ev.short : `L'an ${year}`,
-      hint: HINTS[template],
-      article,
-    }
-    if (template === 'carrefour') {
-      const alcoveId = `${id}-annexe`
-      spec.branch = alcoveId
-      spec.branchSide = carrefourCount++ % 2 === 0 ? 'right' : 'left'
-      alcoves.push({
-        id: alcoveId,
-        template: 'impasse',
-        style: w.id,
-        group: w.id,
-        year,
-        tag: `${w.name.toUpperCase()} · ANNEXE ${year}`,
-        title: `Annexe ${year}`,
-        hint: HINTS.impasse,
-        isAlcove: true,
-        article: {
-          year,
-          title: `Annexe ${year}`,
-          meta: `${w.name} · ${year}`,
-          text: 'Une petite salle à l’écart. Contenu à venir.',
-          kind: 'placeholder',
-        },
+      tag: 'ENTRÉE',
+      title: "Hall d'entrée",
+      hint: 'Bienvenue. Cliquez sur la porte pour commencer la visite.',
+      fixed: 'porte',
+      article: info(2026, "Bienvenue au musée de l'innovation de Jalapville", 'Hall d’entrée', 'Quarante ans d’inventions, de 2006 à 2046, dans un labyrinthe qui change à chaque visite. Trouvez la sortie : votre temps sera enregistré.'),
+    },
+  ]
+  WING_LIST.forEach((w, wi) => {
+    if (wi > 0) {
+      const prev = WING_LIST[wi - 1]
+      list.push({
+        id: `sas-${prev.id}-${w.id}`,
+        style: 'passage',
+        tag: `SAS · ${w.startYear - 1} → ${w.startYear}`,
+        title: `Sas vers l'aile ${w.name}`,
+        hint: 'Un sas entre deux époques. Cliquez sur la porte.',
+        fixed: 'porte',
+        article: info(w.startYear, `Vers l'aile ${w.name}`, `${prev.name} → ${w.name}`, `Vous quittez l'aile ${prev.name} (${prev.range}) pour l'aile ${w.name} (${w.range}) : ${w.tone}.`),
       })
     }
-    chain.push(spec)
+    const count = (WING_LIST[wi + 1]?.startYear ?? LAST_YEAR + 1) - w.startYear
+    for (let i = 0; i < count; i++) {
+      const year = w.startYear + i
+      const ev = EVENTS[year]
+      list.push({
+        id: `${w.id}-${year}`,
+        style: w.id,
+        year,
+        tag: `${w.name.toUpperCase()} · ${year}`,
+        title: ev ? ev.short : `L'an ${year}`,
+        article: ev
+          ? { year, title: ev.title, meta: `${w.name} · ${year}`, text: ev.text, kind: w.id === 'speculatif' ? 'fiction' : 'prospective' }
+          : { year, title: `Fiche ${year}`, meta: `${w.name} · ${year}`, text: 'Le contenu de cette année sera ajouté prochainement.', kind: 'placeholder' },
+      })
+    }
   })
-})
-
-chain.push({
-  id: 'sortie',
-  template: 'porte',
-  style: 'passage',
-  group: 'speculatif',
-  tag: 'SORTIE',
-  title: 'La sortie du musée',
-  hint: 'La sortie est devant vous. Cliquez sur la porte pour terminer.',
-  article: infoArticle(2046, 'Merci de votre visite', 'Sortie', 'Vous avez traversé quarante ans d’innovation. Franchissez la porte pour voir votre temps.'),
-})
-
-chain.forEach((s, i) => {
-  s.next = i < chain.length - 1 ? chain[i + 1].id : 'EXIT'
-})
-
-// ---------- Positions sur les minicartes (une par aile) ----------
-export const GRID = { cols: 6, rows: 4 } as const
-const cells = new Map<ViewId, { x: number; y: number }>()
-const perGroup = new Map<WingId, Spec[]>()
-chain.forEach((s) => perGroup.set(s.group, [...(perGroup.get(s.group) ?? []), s]))
-perGroup.forEach((list) => {
-  list.forEach((s, k) => {
-    const row = Math.floor(k / GRID.cols) * 2
-    const col = Math.floor(k / GRID.cols) % 2 === 0 ? k % GRID.cols : GRID.cols - 1 - (k % GRID.cols)
-    cells.set(s.id, { x: col, y: row })
-    if (s.branch) cells.set(s.branch, { x: col, y: row + 1 })
+  list.push({
+    id: 'sortie',
+    style: 'passage',
+    tag: 'SORTIE',
+    title: 'La sortie du musée',
+    hint: 'La sortie est devant vous. Cliquez sur la porte pour terminer.',
+    fixed: 'porte',
+    exit: true,
+    article: info(LAST_YEAR, 'Merci de votre visite', 'Sortie', 'Vous avez traversé quarante ans d’innovation. Franchissez la porte pour voir votre temps.'),
   })
-})
+  return list
+}
+
+// ---------- Placement sur la grille ----------
+interface Placed {
+  spec: MainSpec | null // null = salle de branche (annexe)
+  id: ViewId
+  template: TemplateId
+  x: number
+  y: number
+  heading: number // orientation à l'entrée dans la salle
+  exits: Partial<Record<Rel, ViewId | 'EXIT'>>
+  style: StyleId
+  year?: number
+  parentTitle?: string
+}
+
+function tryGenerate(seed: number): Placed[] | null {
+  const rnd = mulberry32(seed)
+  const shuffle = <T,>(arr: T[]) => {
+    const a = [...arr]
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1))
+      ;[a[i], a[j]] = [a[j], a[i]]
+    }
+    return a
+  }
+  const specs = mainSpecs()
+  const used = new Set<string>()
+  const placed: Placed[] = new Array(specs.length)
+  const branches: { parent: number; rel: Rel; x: number; y: number; dir: number }[] = []
+  let budget = 200_000
+
+  // Recherche en profondeur avec retour arrière : garantit que rien ne se chevauche.
+  const place = (i: number, x: number, y: number, heading: number): boolean => {
+    if (--budget < 0) return false
+    const spec = specs[i]
+    used.add(key(x, y))
+    if (i === specs.length - 1) {
+      placed[i] = { spec, id: spec.id, template: 'porte', x, y, heading, exits: { F: 'EXIT' }, style: spec.style, year: spec.year }
+      return true
+    }
+    const templates: TemplateId[] = spec.fixed ? [spec.fixed] : shuffle(['porte', 'couloir', 'couloir', 'carrefour', 'carrefour'])
+    const tried = new Set<string>()
+    for (const template of templates) {
+      for (const cont of shuffle(EXITS[template])) {
+        if (tried.has(template + cont)) continue
+        tried.add(template + cont)
+        const dir = turn(heading, cont)
+        const nx = x + DX[dir]
+        const ny = y + DY[dir]
+        if (used.has(key(nx, ny))) continue
+        const other = EXITS[template].find((r) => r !== cont)
+        let bx = 0
+        let by = 0
+        let bdir = 0
+        if (other) {
+          bdir = turn(heading, other)
+          bx = x + DX[bdir]
+          by = y + DY[bdir]
+          if (used.has(key(bx, by))) continue
+          used.add(key(bx, by)) // réserve la première case de la branche
+        }
+        const nBranches = branches.length
+        if (other) branches.push({ parent: i, rel: other, x: bx, y: by, dir: bdir })
+        if (place(i + 1, nx, ny, dir)) {
+          placed[i] = {
+            spec,
+            id: spec.id,
+            template,
+            x,
+            y,
+            heading,
+            exits: { [cont]: specs[i + 1].id },
+            style: spec.style,
+            year: spec.year,
+          }
+          return true
+        }
+        branches.length = nBranches
+        if (other) used.delete(key(bx, by))
+      }
+    }
+    used.delete(key(x, y))
+    return false
+  }
+
+  if (!place(0, 0, 0, 0)) return null
+
+  // Branches en cul-de-sac : 1 à 3 salles (portes puis impasse), si la place le permet.
+  const extra: Placed[] = []
+  for (const b of branches) {
+    const parent = placed[b.parent]
+    const wanted = 1 + Math.floor(rnd() * 3)
+    let { x, y } = b
+    const ids: string[] = []
+    const cells: [number, number][] = [[x, y]]
+    for (let k = 1; k < wanted; k++) {
+      const nx = x + DX[b.dir]
+      const ny = y + DY[b.dir]
+      if (used.has(key(nx, ny))) break
+      used.add(key(nx, ny))
+      cells.push([nx, ny])
+      x = nx
+      y = ny
+    }
+    cells.forEach((_, k) => ids.push(`${parent.id}-annexe-${b.rel}${k + 1}`))
+    parent.exits[b.rel] = ids[0]
+    cells.forEach(([cx, cy], k) => {
+      const last = k === cells.length - 1
+      extra.push({
+        spec: null,
+        id: ids[k],
+        template: last ? 'impasse' : 'porte',
+        x: cx,
+        y: cy,
+        heading: b.dir,
+        exits: last ? {} : { F: ids[k + 1] },
+        style: parent.style,
+        year: parent.year,
+        parentTitle: parent.spec?.title,
+      })
+    })
+  }
+  return [...placed, ...extra]
+}
 
 // ---------- Construction des vues ----------
-function hotspotsFor(s: Spec): Hotspot[] {
-  const art = (slot: { rect: Hotspot['rect']; icon: Hotspot['icon'] }): Hotspot => ({
-    id: 'art',
-    kind: 'examine',
-    article: s.article,
-    label: 'Examiner',
-    aria: `Examiner : ${s.article.title}`,
-    icon: slot.icon,
-    rect: slot.rect,
+const LABELS: Record<Rel, string> = { F: 'Avancer', R: 'Tourner à droite', L: 'Tourner à gauche' }
+
+function toView(p: Placed): View {
+  const article: Article = p.spec
+    ? p.spec.article
+    : {
+        year: p.year ?? 2026,
+        title: `Annexe${p.year ? ` ${p.year}` : ''}`,
+        meta: p.parentTitle ? `Salle annexe · ${p.parentTitle}` : 'Salle annexe',
+        text: 'Une petite salle à l’écart. Contenu à venir.',
+        kind: 'placeholder',
+      }
+  const slots = SLOTS[p.template] as Record<string, { rect: Hotspot['rect']; icon: Hotspot['icon'] }>
+  const hotspots: Hotspot[] = []
+  const slotOf: Record<Rel, string> = { F: 'forward', R: p.template === 'carrefour' ? 'right' : 'side', L: 'left' }
+  ;(Object.entries(p.exits) as [Rel, ViewId | 'EXIT'][]).forEach(([rel, to]) => {
+    const slot = slots[slotOf[rel]]
+    const label = p.template === 'porte' && rel === 'F' ? 'Ouvrir la porte' : LABELS[rel]
+    hotspots.push(
+      to === 'EXIT'
+        ? { id: rel, kind: 'exit', label: 'Sortir du musée', aria: 'Sortir du musée', icon: slot.icon, rect: slot.rect }
+        : { id: rel, kind: 'go', to, label, aria: label, icon: slot.icon, rect: slot.rect },
+    )
   })
-  const go = (id: string, to: ViewId | 'EXIT', slot: { rect: Hotspot['rect']; icon: Hotspot['icon'] }, label: string): Hotspot =>
-    to === 'EXIT'
-      ? { id, kind: 'exit', label: 'Sortir du musée', aria: 'Sortir du musée', icon: slot.icon, rect: slot.rect }
-      : { id, kind: 'go', to, label, aria: label, icon: slot.icon, rect: slot.rect }
+  hotspots.push({ id: 'art', kind: 'examine', article, label: 'Examiner', aria: `Examiner : ${article.title}`, icon: 'eye', rect: slots.art.rect })
 
-  switch (s.template) {
-    case 'couloir':
-      return [go('forward', s.next!, SLOTS.couloir.forward, 'Avancer'), art(SLOTS.couloir.art)]
-    case 'porte':
-      return [go('forward', s.next!, SLOTS.porte.forward, 'Ouvrir la porte'), art(SLOTS.porte.art)]
-    case 'carrefour': {
-      const contLeft = s.branchSide === 'right'
-      return [
-        go('left', contLeft ? s.next! : s.branch!, SLOTS.carrefour.left, contLeft ? 'Poursuivre à gauche' : 'Annexe à gauche'),
-        go('right', contLeft ? s.branch! : s.next!, SLOTS.carrefour.right, contLeft ? 'Annexe à droite' : 'Poursuivre à droite'),
-        art(SLOTS.carrefour.art),
-      ]
-    }
-    case 'impasse':
-      return [art(SLOTS.impasse.art)]
+  const isAnnex = !p.spec
+  return {
+    id: p.id,
+    template: p.template,
+    style: p.style,
+    year: p.year,
+    tag: isAnnex ? `ANNEXE${p.year ? ` · ${p.year}` : ''}` : p.spec!.tag,
+    title: isAnnex ? 'Salle annexe' : p.spec!.title,
+    hint: p.spec?.hint ?? HINTS[p.template],
+    image: image(p.template),
+    cell: { x: p.x, y: p.y },
+    heading: p.heading,
+    deadEnd: p.template === 'impasse',
+    hotspots,
   }
 }
 
-export const VIEWS: Record<ViewId, View> = {}
-;[...chain, ...alcoves].forEach((s) => {
-  VIEWS[s.id] = {
-    id: s.id,
-    template: s.template,
-    style: s.style,
-    group: s.group,
-    year: s.year,
-    tag: s.tag,
-    title: s.title,
-    hint: s.hint,
-    image: image(s.template),
-    cell: cells.get(s.id) ?? { x: 0, y: 0 },
-    deadEnd: s.template === 'impasse',
-    hotspots: hotspotsFor(s),
+export function generateMuseum(seed: number): Museum {
+  for (let s = seed; s < seed + 50; s++) {
+    const rooms = tryGenerate(s)
+    if (!rooms) continue
+    const views: Record<ViewId, View> = {}
+    rooms.forEach((p) => (views[p.id] = toView(p)))
+    return { seed: s, views, entry: 'entree', total: rooms.length }
   }
-})
-
-export const VIEW_IDS: ViewId[] = [...chain, ...alcoves].map((s) => s.id)
-export const CHAIN_IDS: ViewId[] = chain.map((s) => s.id)
-export const ENTRY_VIEW: ViewId = 'entree'
-export const TOTAL_ROOMS = VIEW_IDS.length
-
-export const GROUP_FOOTPRINT: Record<WingId, ReadonlyArray<{ x: number; y: number }>> = {
-  archives: [],
-  present: [],
-  horizon: [],
-  speculatif: [],
+  throw new Error('Impossible de générer le musée')
 }
-VIEW_IDS.forEach((id) => {
-  const v = VIEWS[id]
-  ;(GROUP_FOOTPRINT[v.group] as { x: number; y: number }[]).push(v.cell)
-})
 
-export const styleOf = (id: ViewId) => STYLES[VIEWS[id].style]
+export const randomSeed = () => Math.floor(Math.random() * 2 ** 31)
+export const YEARS = LAST_YEAR - WING_LIST[0].startYear + 1

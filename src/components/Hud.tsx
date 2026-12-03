@@ -1,30 +1,36 @@
-import { VIEWS } from '../data/museum'
-import { formatTime } from '../leaderboard'
+import { useEffect, useRef, useState } from 'react'
 import { useGame } from '../store'
 import { Icon } from './Icon'
-import { MiniMap } from './MiniMap'
 
-function Clock() {
-  const ms = useGame((s) => s.elapsedMs)
-  return (
-    <div className="plate clock" aria-hidden="true">
-      <span className="tag">TEMPS</span>
-      <span className="room-title">{formatTime(ms)}</span>
-    </div>
-  )
-}
-
-// Bouton « demi-tour » à position fixe, au pied du visiteur : toujours au même endroit.
+// « Faire demi-tour » : invisible tant que le curseur n'approche pas du bas de l'écran.
+// Reste accessible au clavier (visible au focus) et via la touche Retour arrière.
 function BackButton() {
-  const current = useGame((s) => s.current)
+  const deadEnd = useGame((s) => s.museum.views[s.current].deadEnd)
   const canGoBack = useGame((s) => s.history.length > 0)
   const goBack = useGame((s) => s.goBack)
+  const btn = useRef<HTMLButtonElement>(null)
+  const [near, setNear] = useState(false)
+
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      const el = btn.current
+      if (!el) return
+      const r = el.getBoundingClientRect()
+      const dx = e.clientX - (r.left + r.width / 2)
+      const dy = e.clientY - (r.top + r.height / 2)
+      // zone d'apparition proportionnelle à la taille affichée du bouton (suit la mise à l'échelle)
+      setNear(Math.abs(dx) < r.width * 1.3 && Math.abs(dy) < r.height * 3.5)
+    }
+    window.addEventListener('pointermove', onMove)
+    return () => window.removeEventListener('pointermove', onMove)
+  }, [canGoBack])
+
   if (!canGoBack) return null
-  const deadEnd = VIEWS[current].deadEnd
   return (
     <button
+      ref={btn}
       type="button"
-      className={`backbtn${deadEnd ? ' attention' : ''}`}
+      className={`backbtn${near ? ' near' : ''}${deadEnd ? ' attention' : ''}`}
       onClick={goBack}
       aria-label="Faire demi-tour : revenir à la pièce précédente (Retour arrière)"
     >
@@ -35,11 +41,10 @@ function BackButton() {
 }
 
 export function Hud() {
-  const current = useGame((s) => s.current)
+  const view = useGame((s) => s.museum.views[s.current])
   const oil = useGame((s) => s.oil)
   const toggleMap = useGame((s) => s.toggleMap)
   const togglePause = useGame((s) => s.togglePause)
-  const view = VIEWS[current]
 
   return (
     <>
@@ -54,7 +59,6 @@ export function Hud() {
           <span className="tag">{view.tag}</span>
           <span className="room-title">{view.title}</span>
         </div>
-        <Clock />
       </div>
 
       <div className="hud-tr hint" role="status">
@@ -71,7 +75,7 @@ export function Hud() {
           </div>
         </div>
         <div className="slots">
-          <button type="button" className="slot sq52" aria-label="Carte (M)" onClick={toggleMap}>
+          <button type="button" className="slot sq52" aria-label="Carte et temps (M)" onClick={toggleMap}>
             <Icon name="map" size={24} />
           </button>
           <button type="button" className="slot sq52" aria-label="Inventaire (bientôt disponible)" disabled>
@@ -79,8 +83,6 @@ export function Hud() {
           </button>
         </div>
       </div>
-
-      <MiniMap />
     </>
   )
 }
