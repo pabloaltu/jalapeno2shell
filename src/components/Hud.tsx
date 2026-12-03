@@ -1,6 +1,48 @@
 import { useEffect, useRef, useState } from 'react'
+import { ITEMS } from '../data/items'
 import { useGame } from '../store'
 import { Icon } from './Icon'
+import { ItemIcon } from './ItemIcon'
+
+// Messages courts (objet ramassé, leurre, énergie…), lus par les lecteurs d'écran.
+function Toast() {
+  const toast = useGame((s) => s.toast)
+  const dismiss = useGame((s) => s.dismissToast)
+  useEffect(() => {
+    if (!toast) return
+    const t = window.setTimeout(dismiss, 2400)
+    return () => window.clearTimeout(t)
+  }, [toast, dismiss])
+  return (
+    <div className="toast-zone" role="status" aria-live="polite">
+      {toast && (
+        <div className="toast" key={toast.id}>
+          {toast.text}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function WeaponSlot() {
+  const equipped = useGame((s) => s.equipped)
+  const energy = useGame((s) => s.energy)
+  const aiming = useGame((s) => s.aiming)
+  const toggleAim = useGame((s) => s.toggleAim)
+  if (!equipped) return null
+  return (
+    <button
+      type="button"
+      className={`slot weapon${aiming ? ' on' : ''}`}
+      aria-pressed={aiming}
+      aria-label={`${ITEMS[equipped].name}, ${energy} énergie : ${aiming ? 'ranger' : 'viser'} (F ou clic droit)`}
+      onClick={toggleAim}
+    >
+      <ItemIcon id={equipped} size={34} />
+      <span className="energy">{energy}</span>
+    </button>
+  )
+}
 
 // « Faire demi-tour » : invisible tant que le curseur n'approche pas du bas de l'écran.
 // Reste accessible au clavier (visible au focus) et via la touche Retour arrière.
@@ -45,6 +87,7 @@ export function Hud() {
   const oil = useGame((s) => s.oil)
   const toggleMap = useGame((s) => s.toggleMap)
   const togglePause = useGame((s) => s.togglePause)
+  const toggleInventory = useGame((s) => s.toggleInventory)
 
   return (
     <>
@@ -78,11 +121,14 @@ export function Hud() {
           <button type="button" className="slot sq52" aria-label="Carte et temps (M)" onClick={toggleMap}>
             <Icon name="map" size={24} />
           </button>
-          <button type="button" className="slot sq52" aria-label="Inventaire (bientôt disponible)" disabled>
+          <button type="button" className="slot sq52" aria-label="Inventaire (I)" onClick={toggleInventory}>
             <Icon name="bag" size={24} />
           </button>
+          <WeaponSlot />
         </div>
       </div>
+
+      <Toast />
     </>
   )
 }

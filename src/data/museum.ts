@@ -11,8 +11,8 @@
 // branche en cul-de-sac. La disposition change à chaque visite.
 
 import { EVENTS } from './events'
-import { SLOTS } from './templates'
-import type { Article, Hotspot, StyleId, TemplateId, View, ViewId } from './views'
+import { FLOOR, SLOTS, WALLS, type Rel } from './templates'
+import type { Article, Hotspot, ItemId, Pickup, StyleId, TemplateId, View, ViewId, Wall } from './views'
 import { WING_LIST } from './wings'
 
 export interface Museum {
@@ -22,7 +22,6 @@ export interface Museum {
   total: number
 }
 
-type Rel = 'F' | 'R' | 'L'
 const EXITS: Record<TemplateId, Rel[]> = { porte: ['F'], couloir: ['F', 'R'], carrefour: ['L', 'R'], impasse: [] }
 const DX = [0, 1, 0, -1] // 0 = nord, 1 = est, 2 = sud, 3 = ouest
 const DY = [-1, 0, 1, 0]
@@ -130,6 +129,9 @@ interface Placed {
   style: StyleId
   year?: number
   parentTitle?: string
+  order: number // rang sur le chemin principal (celui du parent pour une annexe)
+  walls: Wall[]
+  pickups: Pickup[]
 }
 
 function tryGenerate(seed: number): Placed[] | null {
@@ -154,7 +156,7 @@ function tryGenerate(seed: number): Placed[] | null {
     const spec = specs[i]
     used.add(key(x, y))
     if (i === specs.length - 1) {
-      placed[i] = { spec, id: spec.id, template: 'porte', x, y, heading, exits: { F: 'EXIT' }, style: spec.style, year: spec.year }
+      placed[i] = { spec, id: spec.id, template: 'porte', x, y, heading, exits: { F: 'EXIT' }, style: spec.style, year: spec.year, order: i, walls: [], pickups: [] }
       return true
     }
     const templates: TemplateId[] = spec.fixed ? [spec.fixed] : shuffle(['porte', 'couloir', 'couloir', 'carrefour', 'carrefour'])
@@ -191,6 +193,9 @@ function tryGenerate(seed: number): Placed[] | null {
             exits: { [cont]: specs[i + 1].id },
             style: spec.style,
             year: spec.year,
+            order: i,
+            walls: [],
+            pickups: [],
           }
           return true
         }
@@ -236,10 +241,63 @@ function tryGenerate(seed: number): Placed[] | null {
         style: parent.style,
         year: parent.year,
         parentTitle: parent.spec?.title,
+        order: parent.order,
+        walls: [],
+        pickups: [],
       })
     })
   }
-  return [...placed, ...extra]
+  const all = [...placed, ...extra]
+  decorate(all, shuffle)
+  return all
+}
+
+// ---------- Murs fissurés et objets ----------
+const SHORTCUTS = 6 // vrais murs (raccourcis) au plus
+const DECOYS = 8 // leurres au plus
+const SKIP_MIN = 3 // un raccourci fait gagner entre 3 et 24 salles du chemin principal
+const SKIP_MAX = 24
+
+function decorate(all: Placed[], shuffle: <T>(a: T[]) => T[]) {
+  const at = new Map(all.map((p) => [key(p.x, p.y), p]))
+  const real: { p: Placed; rel: Rel; to: Placed }[] = []
+  const fake: { p: Placed; rel: Rel }[] = []
+  for (const p of all) {
+    if (p.spec?.fixed) continue // pas de mur dans l'entrée, les sas ni la sortie
+    for (const rel of Object.keys(WALLS[p.template]) as Rel[]) {
+      const dir = turn(p.heading, rel)
+      const n = at.get(key(p.x + DX[dir], p.y + DY[dir]))
+      const gain = n ? n.order - p.order : 0
+      if (n?.spec && !n.spec.exit && gain >= SKIP_MIN && gain <= SKIP_MAX) real.push({ p, rel, to: n })
+      else fake.push({ p, rel })
+    }
+  }
+  const targets = new Set<ViewId>()
+  for (const c of shuffle(real)) {
+    if (targets.size >= SHORTCUTS) break
+    if (targets.has(c.to.id)) continue
+    targets.add(c.to.id)
+    c.p.walls.push({ id: `${c.p.id}:${c.rel}`, rect: WALLS[c.p.template][c.rel]!, real: true, to: c.to.id })
+  }
+  shuffle(fake)
+    .slice(0, DECOYS)
+    .forEach((c) => c.p.walls.push({ id: `${c.p.id}:${c.rel}`, rect: WALLS[c.p.template][c.rel]!, real: false }))
+
+  // Objets : une seule trouvaille par salle. Le pistolet arrive tôt, le plasma se mérite.
+  const used = new Set<ViewId>()
+  const drop = (p: Placed | undefined, item: ItemId) => {
+    if (!p) return
+    used.add(p.id)
+    p.pickups.push({ id: `${p.id}:${item}`, item, ...FLOOR[p.template] })
+  }
+  const free = (list: Placed[]) => shuffle(list.filter((p) => !used.has(p.id)))
+  const mains = all.filter((p) => p.spec && !p.spec.fixed)
+  const annexes = all.filter((p) => !p.spec)
+  drop(free(mains.filter((p) => p.order >= 2 && p.order <= 4))[0], 'laser')
+  drop(free(annexes.filter((p) => p.template === 'impasse' && p.order >= 12 && p.order <= 34))[0] ?? free(annexes)[0], 'plasma')
+  free(annexes).slice(0, 8).forEach((p) => drop(p, 'energie'))
+  free(mains).slice(0, 4).forEach((p) => drop(p, 'energie'))
+  free(annexes).slice(0, 4).forEach((p) => drop(p, 'huile'))
 }
 
 // ---------- Construction des vues ----------
@@ -283,13 +341,16 @@ function toView(p: Placed): View {
     heading: p.heading,
     deadEnd: p.template === 'impasse',
     hotspots,
+    walls: p.walls,
+    pickups: p.pickups,
   }
 }
 
 export function generateMuseum(seed: number): Museum {
   for (let s = seed; s < seed + 50; s++) {
     const rooms = tryGenerate(s)
-    if (!rooms) continue
+    // au moins 2 vrais raccourcis par musée, sinon on tire un autre labyrinthe
+    if (!rooms || rooms.reduce((n, p) => n + p.walls.filter((w) => w.real).length, 0) < 2) continue
     const views: Record<ViewId, View> = {}
     rooms.forEach((p) => (views[p.id] = toView(p)))
     return { seed: s, views, entry: 'entree', total: rooms.length }

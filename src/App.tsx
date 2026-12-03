@@ -23,7 +23,8 @@ function useStageScale() {
 
 // Chronomètre : avance seulement en partie, et s'arrête pendant la pause.
 function useGameClock() {
-  const running = useGame((s) => s.phase === 'playing' && s.overlay?.type !== 'pause')
+  // arrêté aussi pendant la présentation d'un défi
+  const running = useGame((s) => s.phase === 'playing' && s.overlay?.type !== 'pause' && s.overlay?.type !== 'intro')
   const tick = useGame((s) => s.tick)
   useEffect(() => {
     if (!running) return
@@ -43,13 +44,19 @@ function useKeyboard() {
       const g = useGame.getState()
       if (e.key === 'Escape') {
         if (g.overlay && g.overlay.type !== 'pause') g.closeOverlay()
+        else if (g.aiming && !g.overlay) g.toggleAim()
         else if (g.phase === 'playing') g.togglePause()
         else g.closeOverlay()
         return
       }
       if (g.phase !== 'playing') return
-      if (e.key === 'm' || e.key === 'M') {
+      const k = e.key.toLowerCase()
+      if (k === 'm') {
         if (!g.overlay || g.overlay.type === 'map') g.toggleMap()
+      } else if (k === 'i') {
+        if (!g.overlay || g.overlay.type === 'inventory') g.toggleInventory()
+      } else if (k === 'f' && !g.overlay) {
+        g.toggleAim()
       } else if (e.key === 'Backspace' && !g.overlay) {
         e.preventDefault()
         g.goBack()
