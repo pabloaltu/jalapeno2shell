@@ -1,13 +1,42 @@
-import { VIEWS } from '../data/views'
+import { VIEWS } from '../data/museum'
+import { formatTime } from '../leaderboard'
 import { useGame } from '../store'
 import { Icon } from './Icon'
 import { MiniMap } from './MiniMap'
 
+function Clock() {
+  const ms = useGame((s) => s.elapsedMs)
+  return (
+    <div className="plate clock" aria-hidden="true">
+      <span className="tag">TEMPS</span>
+      <span className="room-title">{formatTime(ms)}</span>
+    </div>
+  )
+}
+
+// Bouton « demi-tour » à position fixe, au pied du visiteur : toujours au même endroit.
+function BackButton() {
+  const current = useGame((s) => s.current)
+  const canGoBack = useGame((s) => s.history.length > 0)
+  const goBack = useGame((s) => s.goBack)
+  if (!canGoBack) return null
+  const deadEnd = VIEWS[current].deadEnd
+  return (
+    <button
+      type="button"
+      className={`backbtn${deadEnd ? ' attention' : ''}`}
+      onClick={goBack}
+      aria-label="Faire demi-tour : revenir à la pièce précédente (Retour arrière)"
+    >
+      <Icon name="back" size={20} />
+      Faire demi-tour
+    </button>
+  )
+}
+
 export function Hud() {
   const current = useGame((s) => s.current)
   const oil = useGame((s) => s.oil)
-  const canGoBack = useGame((s) => s.history.length > 0)
-  const goBack = useGame((s) => s.goBack)
   const toggleMap = useGame((s) => s.toggleMap)
   const togglePause = useGame((s) => s.togglePause)
   const view = VIEWS[current]
@@ -22,14 +51,17 @@ export function Hud() {
           </svg>
         </button>
         <div className="plate">
-          <span className="tag">{view.room}</span>
+          <span className="tag">{view.tag}</span>
           <span className="room-title">{view.title}</span>
         </div>
+        <Clock />
       </div>
 
       <div className="hud-tr hint" role="status">
         {view.hint}
       </div>
+
+      <BackButton />
 
       <div className="hud-bottom">
         <div className="oil">
@@ -39,9 +71,6 @@ export function Hud() {
           </div>
         </div>
         <div className="slots">
-          <button type="button" className="slot sq52" aria-label="Retour à la pièce précédente (Retour arrière)" disabled={!canGoBack} onClick={goBack}>
-            <Icon name="back-arrow" size={24} />
-          </button>
           <button type="button" className="slot sq52" aria-label="Carte (M)" onClick={toggleMap}>
             <Icon name="map" size={24} />
           </button>

@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
+import { Ambience, WingBanner } from './components/Ambience'
 import { Hud } from './components/Hud'
 import { Overlays } from './components/Overlays'
 import { Scene } from './components/Scene'
+import { EndScreen, StartScreen } from './components/Screens'
+import { VIEWS } from './data/museum'
 import { STAGE } from './data/views'
+import { STYLES } from './data/wings'
 import { useGame } from './store'
 import './App.css'
 
@@ -18,35 +22,72 @@ function useStageScale() {
   return scale
 }
 
-export default function App() {
-  const scale = useStageScale()
-  const scanlines = useGame((s) => s.scanlines)
+// Chronomètre : avance seulement en partie, et s'arrête pendant la pause.
+function useGameClock() {
+  const running = useGame((s) => s.phase === 'playing' && s.overlay?.type !== 'pause')
+  const tick = useGame((s) => s.tick)
+  useEffect(() => {
+    if (!running) return
+    let last = performance.now()
+    const id = window.setInterval(() => {
+      const now = performance.now()
+      tick(now - last)
+      last = now
+    }, 100)
+    return () => window.clearInterval(id)
+  }, [running, tick])
+}
 
+function useKeyboard() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const g = useGame.getState()
       if (e.key === 'Escape') {
         if (g.overlay && g.overlay.type !== 'pause') g.closeOverlay()
-        else g.togglePause()
-      } else if (e.key === 'm' || e.key === 'M') {
+        else if (g.phase === 'playing') g.togglePause()
+        else g.closeOverlay()
+        return
+      }
+      if (g.phase !== 'playing') return
+      if (e.key === 'm' || e.key === 'M') {
         if (!g.overlay || g.overlay.type === 'map') g.toggleMap()
-      } else if (e.key === 'Backspace') {
-        if (!g.overlay) {
-          e.preventDefault()
-          g.goBack()
-        }
+      } else if (e.key === 'Backspace' && !g.overlay) {
+        e.preventDefault()
+        g.goBack()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+}
+
+export default function App() {
+  const scale = useStageScale()
+  const phase = useGame((s) => s.phase)
+  const current = useGame((s) => s.current)
+  const scanlines = useGame((s) => s.scanlines)
+  useGameClock()
+  useKeyboard()
+
+  const accent = STYLES[VIEWS[current].style].accent
 
   return (
     <div className="viewport">
-      <div className="stage" style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
-        <Scene />
+      <div
+        className="stage"
+        style={{ transform: `translate(-50%, -50%) scale(${scale})`, '--accent': accent } as CSSProperties}
+      >
+        {phase === 'start' && <StartScreen />}
+        {phase === 'playing' && (
+          <>
+            <Scene />
+            <Ambience />
+            <Hud />
+            <WingBanner />
+          </>
+        )}
+        {phase === 'finished' && <EndScreen />}
         {scanlines && <div className="scanlines" aria-hidden="true" />}
-        <Hud />
         <Overlays />
       </div>
     </div>

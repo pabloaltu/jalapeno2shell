@@ -21,6 +21,9 @@
   --text: #f4ead6;
   --muted: #d6c8b4;
   --border: #94809a;
+  --select: #6fd04a; /* vert jalapeño : couleur de sélection / survol */
+  --select-light: #c8ff9a;
+  --accent: #c0303a;
 }
 
 * {
