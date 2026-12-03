@@ -1,0 +1,329 @@
+.viewport {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+/* Repère de jeu fixe 1280×720, centré puis mis à l'échelle (transform posé par App.tsx) */
+.stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1280px;
+  height: 720px;
+  overflow: hidden;
+  background: var(--bg);
+  transform-origin: center;
+}
+
+/* ---------- Scène ---------- */
+.scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.scene-layer {
+  --px: 0px;
+  --py: 0px;
+  position: absolute;
+  inset: 0;
+  transform: translate(var(--px), var(--py)) scale(1.03);
+  transition: transform 0.12s steps(3);
+  animation: enter 0.25s steps(5);
+}
+.scene-img {
+  display: block;
+  width: 1280px;
+  height: 720px;
+  image-rendering: pixelated;
+  user-select: none;
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.hot {
+  position: absolute;
+  display: block;
+  cursor: pointer;
+  outline: 3px dashed transparent;
+  outline-offset: -3px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--gold-light);
+}
+.hot:hover,
+.hot:focus-visible {
+  outline-color: var(--gold);
+  background: rgba(236, 200, 88, 0.08);
+}
+.hot .lbl {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--panel);
+  border: 3px solid var(--gold);
+  box-shadow: 4px 4px 0 #000;
+  font-family: Silkscreen, monospace;
+  font-size: 14px;
+  color: var(--gold-light);
+  text-transform: uppercase;
+  opacity: 0;
+  transition: opacity 0.12s steps(2);
+  pointer-events: none;
+}
+.hot:hover .lbl,
+.hot:focus-visible .lbl {
+  opacity: 1;
+}
+
+.scanlines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 2px, transparent 2px 4px);
+}
+
+/* ---------- HUD ---------- */
+.tag {
+  font-family: Silkscreen, monospace;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--gold);
+}
+
+.slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--panel);
+  border: 3px solid var(--border);
+  box-shadow: inset -3px -3px 0 #2e2034, inset 3px 3px 0 #5c4862, 3px 3px 0 #000;
+  color: var(--text);
+  cursor: pointer;
+  padding: 0;
+}
+.slot:hover:not(:disabled) {
+  background: #2c0610;
+}
+.slot:focus-visible,
+.btn:focus-visible {
+  outline: 3px solid var(--gold-light);
+  outline-offset: 2px;
+}
+.slot:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.sq48 {
+  width: 48px;
+  height: 48px;
+}
+.sq52 {
+  width: 52px;
+  height: 52px;
+}
+
+.hud-tl {
+  position: absolute;
+  left: 20px;
+  top: 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.plate {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 12px;
+  background: rgba(18, 5, 12, 0.82);
+  border: 3px solid var(--burgundy);
+}
+.room-title {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.hint {
+  position: absolute;
+  right: 20px;
+  top: 20px;
+  max-width: 320px;
+  padding: 8px 12px;
+  background: rgba(18, 5, 12, 0.82);
+  border: 3px solid var(--burgundy);
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.hud-bottom {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.oil {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bar {
+  width: 200px;
+  height: 14px;
+  background: var(--panel);
+  border: 3px solid var(--text);
+  box-shadow: 3px 3px 0 #000;
+  position: relative;
+}
+.bar .fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--gold);
+  box-shadow: inset 0 -4px 0 #cc9a30;
+  transition: width 0.4s steps(8);
+}
+.slots {
+  display: flex;
+  gap: 12px;
+}
+
+.minimap {
+  position: absolute;
+  right: 20px;
+  bottom: 18px;
+  padding: 8px;
+  background: rgba(18, 5, 12, 0.88);
+  border: 3px solid var(--border);
+  box-shadow: 3px 3px 0 #000;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.minimap .tag {
+  font-size: 10px;
+}
+.minimap svg {
+  display: block;
+}
+
+/* ---------- Fenêtres (cartel, carte, pause) ---------- */
+.veil {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 4, 8, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.veil-map {
+  background: rgba(10, 4, 8, 0.45); /* carte semi-transparente : la salle reste visible derrière */
+}
+.cartel {
+  width: 420px;
+  padding: 22px 24px;
+  background: var(--text);
+  border: 4px solid #a06c1c;
+  box-shadow: inset 0 0 0 3px var(--gold), 6px 6px 0 #000;
+  color: #22140a;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cartel .tag {
+  color: #704614;
+}
+.cartel-title {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.cartel-meta {
+  font-size: 15px;
+  color: #5a2c18;
+}
+.cartel-text {
+  font-size: 17px;
+  line-height: 1.4;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  cursor: pointer;
+}
+.check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--burgundy);
+}
+.btn {
+  align-self: flex-end;
+  min-height: 44px;
+  padding: 0 18px;
+  background: var(--burgundy);
+  color: var(--gold-light);
+  border: 3px solid #22140a;
+  box-shadow: 3px 3px 0 #000;
+  font-family: Silkscreen, monospace;
+  font-size: 13px;
+  cursor: pointer;
+}
+.btn:hover {
+  background: #6a1226;
+}
+
+.mapdlg {
+  padding: 22px 24px;
+  background: rgba(18, 5, 12, 0.78);
+  border: 4px solid var(--border);
+  box-shadow: 6px 6px 0 #000;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+}
+.mapdlg .btn {
+  align-self: flex-end;
+}
+.maplist {
+  list-style: none;
+  align-self: stretch;
+  font-size: 16px;
+  color: var(--muted);
+}
+.maplist li[aria-current='location'] {
+  color: var(--gold-light);
+}
+
+/* ---------- Animations réduites ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .scene-layer {
+    transform: scale(1.03);
+    transition: none;
+    animation: none;
+  }
+  .hot .lbl,
+  .bar .fill {
+    transition: none;
+  }
+}

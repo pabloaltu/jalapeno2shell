@@ -1,0 +1,47 @@
+/* Polices pixel-art (SIL OFL 1.1) : Pixelify Sans et Silkscreen, sous-ensemble latin */
+@font-face {
+  font-family: 'Pixelify Sans';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/assets/fonts/pixelify-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Silkscreen';
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/silkscreen-latin.woff2') format('woff2');
+}
+
+:root {
+  --bg: #0a0408;
+  --panel: #12050c;
+  --burgundy: #4c0a18;
+  --gold: #ecc858;
+  --gold-light: #fff0a8;
+  --text: #f4ead6;
+  --muted: #d6c8b4;
+  --border: #94809a;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  overflow: hidden;
+  font-family: 'Pixelify Sans', monospace;
+  color: var(--text);
+}
+
+button {
+  font: inherit;
+}
