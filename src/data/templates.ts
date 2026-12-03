@@ -52,6 +52,7 @@ export const MERCHANT_SPOT: Record<TemplateId, Rect> = {
   carrefour: { x: 965, y: 400, w: 128, h: 192 },
   impasse: { x: 1000, y: 400, w: 128, h: 192 },
 }
+export const ARCADE_SPOT = MERCHANT_SPOT // la borne d'arcade prend la place du marchand
 export const SLOT_SPOT: Record<TemplateId, Rect> = {
   couloir: { x: 160, y: 430, w: 112, h: 160 },
   porte: { x: 170, y: 430, w: 112, h: 160 },

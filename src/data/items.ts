@@ -52,6 +52,9 @@ export const TOKENS_READ = 3 // première lecture d'une fiche
 export const TOKENS_WING = 10 // arrivée dans une nouvelle aile
 export const TOKENS_SHORTCUT = 5 // passage dérobé ouvert
 export const HOURGLASS_MS = 10000
+export const TOKENS_BRICK = 1 // casse-briques : par brique cassée
+export const ARCADE_CLEAR_TOKENS = 20 // mur du temps entièrement abattu
+export const ARCADE_CLEAR_MS = 15000 // … et 15 s retirées au chronomètre
 
 export type ProductId = 'energie' | 'huile' | 'plasma' | 'sablier'
 
@@ -80,6 +83,14 @@ export const INTROS = {
   marchand: {
     title: 'Les marchands du temps',
     text: 'Échangez vos jetons contre de l’énergie, de l’huile ou des secondes. On gagne des jetons en lisant les fiches, en changeant d’aile et en ouvrant des passages dérobés.',
+  },
+  portes: {
+    title: 'Les portes du temps',
+    text: 'Certaines portes changent d’effet toutes les 3 secondes : calme, miroir, téléportation ou saut temporel. Le badge au-dessus indique l’effet actuel : choisissez votre moment pour passer.',
+  },
+  arcade: {
+    title: 'Casse-site : la borne d’arcade',
+    text: 'Le musée est en travaux : cassez le mur du temps, une brique par année, avec le bouton « Faire demi-tour » comme raquette. Souris ou flèches, Espace pour lancer. Une seule partie, le temps est suspendu.',
   },
   casino: {
     title: 'La machine à sous du temps',

@@ -145,10 +145,25 @@
   font-weight: 600;
   line-height: 1.1;
 }
-.hint {
+.hud-tr {
   position: absolute;
   right: 20px;
   top: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.mirror-flag {
+  padding: 4px 10px;
+  background: var(--panel);
+  border: 3px solid #3ec7c7;
+  box-shadow: 3px 3px 0 #000;
+  font-family: Silkscreen, monospace;
+  font-size: 13px;
+  color: #3ec7c7;
+}
+.hint {
   max-width: 320px;
   padding: 8px 12px;
   background: rgba(18, 5, 12, 0.82);
@@ -931,7 +946,213 @@
   vertical-align: middle;
 }
 
+/* ---------- Phase 6 : portes du temps, miroir, casse-briques ---------- */
+.world {
+  position: absolute;
+  inset: 0;
+}
+.world.mirror {
+  transform: scaleX(-1);
+}
+/* les textes restent lisibles dans le monde inversé */
+.world.mirror .lbl {
+  transform: translateX(-50%) scaleX(-1);
+}
+.world.mirror .door-badge {
+  transform: translateX(-50%) scaleX(-1);
+}
+
+.hot.door {
+  outline: 3px dashed var(--door);
+  outline-offset: -3px;
+  background: color-mix(in srgb, var(--door) 10%, transparent);
+}
+.hot.door:hover,
+.hot.door:focus-visible {
+  outline-style: solid;
+  background: color-mix(in srgb, var(--door) 22%, transparent);
+}
+.hot.door .lbl {
+  border-color: var(--door);
+}
+.door-badge {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%);
+  padding: 4px 8px 6px;
+  background: var(--panel);
+  border: 3px solid var(--door);
+  box-shadow: 3px 3px 0 #000;
+  font-family: Silkscreen, monospace;
+  font-size: 13px;
+  color: var(--door);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: badge-in 0.25s steps(3);
+}
+.door-timer {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: 2px;
+  height: 3px;
+  background: var(--door);
+  transform-origin: left center;
+  animation: door-timer linear forwards;
+}
+@keyframes door-timer {
+  to {
+    transform: scaleX(0);
+  }
+}
+@keyframes badge-in {
+  from {
+    filter: brightness(2.2);
+  }
+}
+.door-teleport .door-badge,
+.door-saut .door-badge {
+  text-shadow: 0 0 6px var(--door);
+}
+
+.walk-tele {
+  animation: walk-tele 0.6s steps(10);
+}
+@keyframes walk-tele {
+  0% {
+    filter: brightness(3) hue-rotate(255deg) saturate(3);
+    transform: scale(0.6) rotate(8deg);
+    opacity: 0;
+  }
+  50% {
+    filter: brightness(1.6) hue-rotate(255deg);
+    opacity: 1;
+  }
+  100% {
+    filter: none;
+    transform: scale(1);
+  }
+}
+.walk-warp {
+  animation: walk-warp 0.7s steps(10);
+}
+@keyframes walk-warp {
+  0% {
+    filter: sepia(1) blur(4px) brightness(1.8);
+    transform: scale(1.3);
+    opacity: 0.2;
+  }
+  60% {
+    filter: sepia(0.6) blur(1px);
+  }
+  100% {
+    filter: none;
+    transform: scale(1);
+  }
+}
+.swatch.dashed {
+  background: repeating-linear-gradient(90deg, #b36bff 0 5px, transparent 5px 9px);
+}
+
+.breakout {
+  width: 920px;
+  padding: 18px 24px;
+  background: var(--text);
+  border: 4px solid #a06c1c;
+  box-shadow: inset 0 0 0 3px var(--gold), 6px 6px 0 #000;
+  color: #22140a;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.breakout .tag {
+  color: #704614;
+}
+.bk-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.bk-stats {
+  display: flex;
+  gap: 18px;
+  font-family: Silkscreen, monospace;
+  font-size: 14px;
+}
+.bk-screen {
+  position: relative;
+  align-self: center;
+  border: 4px solid #000;
+  box-shadow: 0 0 0 3px var(--burgundy);
+  line-height: 0;
+}
+.bk-screen canvas {
+  display: block;
+  width: 864px;
+  height: 540px;
+  cursor: none;
+  image-rendering: pixelated;
+}
+.bk-screen canvas:focus-visible {
+  outline: 3px solid var(--select-light);
+  outline-offset: 2px;
+}
+.bk-prompt {
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  transform: translateX(-50%);
+  font-family: Silkscreen, monospace;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--select-light);
+  pointer-events: none;
+  animation: blink 0.8s steps(2) infinite;
+}
+.bk-over {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: rgba(18, 5, 12, 0.82);
+  color: var(--text);
+  line-height: 1.3;
+  font-size: 18px;
+}
+.bk-over .cartel-title {
+  font-family: Silkscreen, monospace;
+  color: var(--select-light);
+  font-size: 34px;
+}
+.bk-over .btn {
+  align-self: center;
+}
+.bk-ticker {
+  min-height: 1.3em;
+  font-family: Silkscreen, monospace;
+  font-size: 15px;
+  text-align: center;
+}
+.bk-foot {
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+}
+.bk-foot .btn {
+  white-space: nowrap;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .door-badge,
+  .door-timer,
+  .walk-tele,
+  .walk-warp,
+  .bk-prompt,
   .tokens .count,
   .station svg,
   .reel.spin svg,

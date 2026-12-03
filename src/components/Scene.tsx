@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { DOOR_CYCLE_MS, DOOR_INFO, doorEffect, doorRemaining } from '../data/doors'
 import { ITEMS } from '../data/items'
-import type { Hotspot } from '../data/views'
+import type { Hotspot, IconName } from '../data/views'
 import { STAGE } from '../data/views'
 import { STYLES } from '../data/wings'
 import { useGame } from '../store'
 import { Icon } from './Icon'
 import { ItemIcon } from './ItemIcon'
 import { Pixel } from './Pixel'
-import { MERCHANT, SLOT_MACHINE } from '../data/sprites'
+import { ARCADE, MERCHANT, SLOT_MACHINE } from '../data/sprites'
 import { Walls } from './Walls'
 
 // Champ de vision resserré (zoom) : la souris fait pivoter le regard sur toute l'image.
@@ -16,6 +17,42 @@ const MAX_X = ((ZOOM - 1) * STAGE.width) / 2
 const MAX_Y = ((ZOOM - 1) * STAGE.height) / 2
 const MUZZLE = { x: 1045, y: 575 } // bouche du canon, en coordonnées de l'écran de jeu
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+// Vue en miroir (porte d'inversion) : gauche et droite échangées, textes gardés lisibles.
+const swapText = (s: string) => s.replace(/droite|gauche/, (m) => (m === 'droite' ? 'gauche' : 'droite'))
+const swapIcon = (i: IconName): IconName => (i === 'left' ? 'right' : i === 'right' ? 'left' : i)
+
+const STATION_LABEL = { merchant: 'Parler au marchand', slot: 'Jouer à la machine à sous', arcade: "Jouer à la borne d'arcade" }
+const STATION_SPRITE = { merchant: MERCHANT, slot: SLOT_MACHINE, arcade: ARCADE }
+
+// Porte du temps : son effet change au rythme du chronomètre ; le badge l'annonce.
+function DoorHot({ h, mirrored, onGo }: { h: Extract<Hotspot, { kind: 'go' }>; mirrored: boolean; onGo: () => void }) {
+  const offset = h.door ?? 0
+  const cycle = useGame((s) => Math.floor((s.elapsedMs + offset) / DOOR_CYCLE_MS))
+  const running = useGame((s) => s.overlay?.type !== 'pause' && s.overlay?.type !== 'intro')
+  const effect = doorEffect(offset, useGame.getState().elapsedMs)
+  const info = DOOR_INFO[effect]
+  const remaining = doorRemaining(offset, useGame.getState().elapsedMs)
+  const label = mirrored ? swapText(h.label) : h.label
+  return (
+    <button
+      type="button"
+      className={`hot door door-${effect}`}
+      aria-label={`${h.aria}. Porte du temps, effet actuel : ${info.name}. ${info.desc}`}
+      style={{ left: h.rect.x, top: h.rect.y, width: h.rect.w, height: h.rect.h, ['--door' as string]: info.color }}
+      onClick={onGo}
+    >
+      <span className="door-badge" key={cycle} aria-hidden="true">
+        {info.short}
+        <i className="door-timer" style={{ animationDuration: `${remaining}ms`, animationPlayState: running ? 'running' : 'paused' }} />
+      </span>
+      <span className="lbl">
+        <Icon name={mirrored ? swapIcon(h.icon) : h.icon} />
+        {label} · {info.name}
+      </span>
+    </button>
+  )
+}
 
 interface Fx {
   id: number
@@ -40,6 +77,9 @@ export function Scene() {
   const shoot = useGame((s) => s.shoot)
   const toggleAim = useGame((s) => s.toggleAim)
   const openStation = useGame((s) => s.openStation)
+  const passDoor = useGame((s) => s.passDoor)
+  const mirrored = useGame((s) => s.mirror > 0)
+  const arcadePlayed = useGame((s) => s.arcadePlayed)
   const layer = useRef<HTMLDivElement>(null)
   const cross = useRef<HTMLDivElement>(null)
   const gun = useRef<HTMLDivElement>(null)
@@ -83,7 +123,8 @@ export function Scene() {
 
   const onMove = (e: MouseEvent<HTMLDivElement>) => {
     const { x, y } = stagePoint(e)
-    const nx = Math.max(-1, Math.min(1, (x / STAGE.width) * 2 - 1))
+    // en miroir, le regard part aussi à l'envers
+    const nx = Math.max(-1, Math.min(1, (x / STAGE.width) * 2 - 1)) * (mirrored ? -1 : 1)
     const ny = Math.max(-1, Math.min(1, (y / STAGE.height) * 2 - 1))
     target.current = { x: -nx * MAX_X, y: -ny * MAX_Y }
     if (reducedMotion()) {
@@ -125,7 +166,8 @@ export function Scene() {
   }
 
   const activate = (h: Hotspot) => {
-    if (h.kind === 'go') goTo(h.to)
+    if (h.kind === 'go' && h.door !== undefined) passDoor(h)
+    else if (h.kind === 'go') goTo(h.to)
     else if (h.kind === 'exit') finish()
     else openCartel(h.article)
   }
@@ -143,6 +185,7 @@ export function Scene() {
       <div className="scene-layer" ref={layer} style={{ transform: `scale(${ZOOM})` }}>
         {/* la clé relance l'animation de marche à chaque changement de salle */}
         <div className={`walk walk-${moveDir}`} key={`${current}:${nav}`}>
+          <div className={`world${mirrored ? ' mirror' : ''}`}>
           <img
             className="scene-img"
             src={view.image}
@@ -154,7 +197,7 @@ export function Scene() {
           />
           <Walls walls={view.walls} />
           {view.stations.map((st) => {
-            const label = st.kind === 'merchant' ? 'Parler au marchand' : 'Jouer à la machine à sous'
+            const label = st.kind === 'arcade' && arcadePlayed.includes(st.id) ? "Borne d'arcade (partie jouée)" : STATION_LABEL[st.kind]
             return (
               <button
                 key={st.id}
@@ -167,26 +210,30 @@ export function Scene() {
                   openStation(st.id, st.kind)
                 }}
               >
-                <Pixel rows={st.kind === 'merchant' ? MERCHANT : SLOT_MACHINE} size={st.rect.h} />
+                <Pixel rows={STATION_SPRITE[st.kind]} size={st.rect.h} />
                 <span className="lbl">{label}</span>
               </button>
             )
           })}
-          {view.hotspots.map((h) => (
-            <button
-              key={h.id}
-              type="button"
-              className="hot"
-              aria-label={h.aria}
-              style={{ left: h.rect.x, top: h.rect.y, width: h.rect.w, height: h.rect.h }}
-              onClick={() => activate(h)}
-            >
-              <span className="lbl">
-                <Icon name={h.icon} />
-                {h.label}
-              </span>
-            </button>
-          ))}
+          {view.hotspots.map((h) =>
+            h.kind === 'go' && h.door !== undefined ? (
+              <DoorHot key={h.id} h={h} mirrored={mirrored} onGo={() => activate(h)} />
+            ) : (
+              <button
+                key={h.id}
+                type="button"
+                className="hot"
+                aria-label={mirrored ? `${h.aria} (vue en miroir)` : h.aria}
+                style={{ left: h.rect.x, top: h.rect.y, width: h.rect.w, height: h.rect.h }}
+                onClick={() => activate(h)}
+              >
+                <span className="lbl">
+                  <Icon name={mirrored ? swapIcon(h.icon) : h.icon} />
+                  {mirrored ? swapText(h.label) : h.label}
+                </span>
+              </button>
+            ),
+          )}
           {view.pickups
             .filter((p) => !taken.includes(p.id))
             .map((p) => (
@@ -205,6 +252,7 @@ export function Scene() {
                 <span className="lbl">Ramasser : {ITEMS[p.item].name}</span>
               </button>
             ))}
+          </div>
         </div>
       </div>
 

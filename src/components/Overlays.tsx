@@ -5,6 +5,7 @@ import { INTROS, ITEMS, PRODUCTS, type IntroId } from '../data/items'
 import { STYLES, WING_LIST } from '../data/wings'
 import { formatTime, loadEntries } from '../leaderboard'
 import { edgeKey, useGame } from '../store'
+import { BreakoutDialog } from './Breakout'
 import { ItemIcon } from './ItemIcon'
 import { Pixel } from './Pixel'
 import { MERCHANT, SYMBOL_SPRITES } from '../data/sprites'
@@ -48,6 +49,7 @@ function MapDialog() {
   const museum = useGame((s) => s.museum)
   const visited = useGame((s) => s.visited)
   const edges = useGame((s) => s.edges)
+  const jumps = useGame((s) => s.jumps)
   const history = useGame((s) => s.history)
   const current = useGame((s) => s.current)
   const ms = useGame((s) => s.elapsedMs)
@@ -97,6 +99,21 @@ function MapDialog() {
               />
             )
           })}
+          {jumps.map((e) => {
+            const [a, b] = e.split('|').map((id) => museum.views[id])
+            return (
+              <line
+                key={`j${e}`}
+                x1={cx(a)}
+                y1={cy(a)}
+                x2={cx(b)}
+                y2={cy(b)}
+                stroke="#b36bff"
+                strokeWidth={Math.max(2, S * 0.14)}
+                strokeDasharray={`${S * 0.3} ${S * 0.25}`}
+              />
+            )
+          })}
           {rooms.map((v) => (
             <rect
               key={v.id}
@@ -121,6 +138,9 @@ function MapDialog() {
         <div className="legend">
           <span>
             <i className="swatch" style={{ background: '#6fd04a' }} /> chemin du retour
+          </span>
+          <span>
+            <i className="swatch dashed" /> téléportation
           </span>
           <span>E : entrée</span>
           <span>▲ : vous</span>
@@ -166,6 +186,7 @@ function LeaderboardDialog({ highlight }: { highlight?: number }) {
                 <th scope="col">Salles</th>
                 <th scope="col">Clics</th>
                 <th scope="col">Jetons</th>
+                <th scope="col">Portes</th>
               </tr>
             </thead>
             <tbody>
@@ -177,6 +198,7 @@ function LeaderboardDialog({ highlight }: { highlight?: number }) {
                   <td>{e.rooms}</td>
                   <td>{e.clicks}</td>
                   <td>{e.tokens ?? '–'}</td>
+                  <td>{e.doors ?? '–'}</td>
                 </tr>
               ))}
             </tbody>
@@ -501,6 +523,7 @@ function PauseDialog() {
           <input type="checkbox" checked={scanlines} onChange={(e) => setScanlines(e.target.checked)} />
           Lignes de balayage (effet CRT)
         </label>
+        <span className="cartel-meta">Portes du temps : leur badge change toutes les 3 s (calme, miroir, téléport, saut ±).</span>
         <span className="cartel-meta">Jetons : fiches lues, nouvelles ailes, passages dérobés. Jeu sans argent réel.</span>
         <span className="cartel-meta">M : carte · I : inventaire · F / clic droit : viser · Retour arrière : demi-tour · Échap : pause</span>
         <div className="row">
@@ -539,6 +562,8 @@ export function Overlays() {
       return <ShopDialog station={overlay.station} />
     case 'slot':
       return <SlotDialog />
+    case 'breakout':
+      return <BreakoutDialog />
   }
 }
 

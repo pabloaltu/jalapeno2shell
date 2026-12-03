@@ -11,7 +11,8 @@
 // branche en cul-de-sac. La disposition change à chaque visite.
 
 import { EVENTS } from './events'
-import { FLOOR, MERCHANT_SPOT, SLOTS, SLOT_SPOT, WALLS, type Rel } from './templates'
+import { DOOR_CYCLE_MS, DOOR_ORDER } from './doors'
+import { ARCADE_SPOT, FLOOR, MERCHANT_SPOT, SLOTS, SLOT_SPOT, WALLS, type Rel } from './templates'
 import type { Article, Hotspot, ItemId, Pickup, Station, StyleId, TemplateId, View, ViewId, Wall } from './views'
 import { WING_LIST } from './wings'
 
@@ -133,6 +134,7 @@ interface Placed {
   walls: Wall[]
   pickups: Pickup[]
   stations: Station[]
+  doors: Partial<Record<Rel, number>> // portes du temps : décalage du cycle
 }
 
 function tryGenerate(seed: number): Placed[] | null {
@@ -157,7 +159,7 @@ function tryGenerate(seed: number): Placed[] | null {
     const spec = specs[i]
     used.add(key(x, y))
     if (i === specs.length - 1) {
-      placed[i] = { spec, id: spec.id, template: 'porte', x, y, heading, exits: { F: 'EXIT' }, style: spec.style, year: spec.year, order: i, walls: [], pickups: [], stations: [] }
+      placed[i] = { spec, id: spec.id, template: 'porte', x, y, heading, exits: { F: 'EXIT' }, style: spec.style, year: spec.year, order: i, walls: [], pickups: [], stations: [], doors: {} }
       return true
     }
     const templates: TemplateId[] = spec.fixed ? [spec.fixed] : shuffle(['porte', 'couloir', 'couloir', 'carrefour', 'carrefour'])
@@ -198,6 +200,7 @@ function tryGenerate(seed: number): Placed[] | null {
             walls: [],
             pickups: [],
             stations: [],
+            doors: {},
           }
           return true
         }
@@ -247,11 +250,12 @@ function tryGenerate(seed: number): Placed[] | null {
         walls: [],
         pickups: [],
         stations: [],
+        doors: {},
       })
     })
   }
   const all = [...placed, ...extra]
-  decorate(all, shuffle)
+  decorate(all, shuffle, rnd)
   return all
 }
 
@@ -261,7 +265,7 @@ const DECOYS = 8 // leurres au plus
 const SKIP_MIN = 3 // un raccourci fait gagner entre 3 et 24 salles du chemin principal
 const SKIP_MAX = 24
 
-function decorate(all: Placed[], shuffle: <T>(a: T[]) => T[]) {
+function decorate(all: Placed[], shuffle: <T>(a: T[]) => T[], rnd: () => number) {
   const at = new Map(all.map((p) => [key(p.x, p.y), p]))
   const real: { p: Placed; rel: Rel; to: Placed }[] = []
   const fake: { p: Placed; rel: Rel }[] = []
@@ -316,7 +320,34 @@ function decorate(all: Placed[], shuffle: <T>(a: T[]) => T[]) {
       slot.stations.push({ id: `${slot.id}:machine`, kind: 'slot', rect: SLOT_SPOT[slot.template] })
     }
   }
+
+  // Une borne d'arcade casse-briques (défi Capgemini « Casse-site ») dans l'aile du Présent.
+  const arcade = shuffle(mains.filter((p) => p.style === 'present' && p.walls.length === 0 && !used.has(p.id)))[0]
+  if (arcade) {
+    used.add(arcade.id)
+    arcade.stations.push({ id: `${arcade.id}:arcade`, kind: 'arcade', rect: ARCADE_SPOT[arcade.template] })
+  }
+
+  // Portes du temps : deux par aile, sur des sorties menant à une salle du chemin principal.
+  const byId = new Map(all.map((p) => [p.id, p]))
+  for (const wing of WING_LIST) {
+    const options = mains
+      .filter((p) => p.style === wing.id && p.order >= 3)
+      .flatMap((p) =>
+        (Object.entries(p.exits) as [Rel, ViewId | 'EXIT'][])
+          .filter(([, to]) => to !== 'EXIT' && byId.get(to)?.spec)
+          .map(([rel]) => ({ p, rel })),
+      )
+    const chosen = new Set<ViewId>()
+    for (const { p, rel } of shuffle(options)) {
+      if (chosen.size >= DOORS_PER_WING) break
+      if (chosen.has(p.id)) continue // une seule porte du temps par salle
+      chosen.add(p.id)
+      p.doors[rel] = Math.floor(rnd() * DOOR_CYCLE_MS * DOOR_ORDER.length)
+    }
+  }
 }
+const DOORS_PER_WING = 2
 
 // ---------- Construction des vues ----------
 const LABELS: Record<Rel, string> = { F: 'Avancer', R: 'Tourner à droite', L: 'Tourner à gauche' }
@@ -340,7 +371,7 @@ function toView(p: Placed): View {
     hotspots.push(
       to === 'EXIT'
         ? { id: rel, kind: 'exit', label: 'Sortir du musée', aria: 'Sortir du musée', icon: slot.icon, rect: slot.rect }
-        : { id: rel, kind: 'go', to, label, aria: label, icon: slot.icon, rect: slot.rect },
+        : { id: rel, kind: 'go', to, label, aria: label, icon: slot.icon, rect: slot.rect, door: p.doors[rel] },
     )
   })
   hotspots.push({ id: 'art', kind: 'examine', article, label: 'Examiner', aria: `Examiner : ${article.title}`, icon: 'eye', rect: slots.art.rect })
@@ -357,6 +388,7 @@ function toView(p: Placed): View {
     image: image(p.template),
     cell: { x: p.x, y: p.y },
     heading: p.heading,
+    order: p.spec ? p.order : undefined,
     deadEnd: p.template === 'impasse',
     hotspots,
     walls: p.walls,

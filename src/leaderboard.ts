@@ -7,6 +7,7 @@ export interface Entry {
   rooms: number
   clicks: number
   tokens?: number // jetons en fin de partie (absent des anciennes entrées)
+  doors?: number // portes du temps franchies avec un effet
   at: number // horodatage, sert aussi d'identifiant
 }
 

@@ -35,7 +35,7 @@ interface HotspotBase {
 
 export type Hotspot = HotspotBase &
   (
-    | { kind: 'go'; to: ViewId }
+    | { kind: 'go'; to: ViewId; door?: number } // door : porte du temps (décalage de son cycle, ms)
     | { kind: 'exit' } // sortie du musée : termine la partie
     | { kind: 'examine'; article: Article }
   )
@@ -60,7 +60,7 @@ export interface Wall {
 // Marchand ou machine à sous posé dans une salle.
 export interface Station {
   id: string
-  kind: 'merchant' | 'slot'
+  kind: 'merchant' | 'slot' | 'arcade'
   rect: Rect
 }
 
@@ -75,6 +75,7 @@ export interface View {
   image: string
   cell: { x: number; y: number } // position sur la grille du labyrinthe
   heading: number // orientation du visiteur dans la salle : 0 nord, 1 est, 2 sud, 3 ouest
+  order?: number // rang sur le chemin principal (absent pour les annexes)
   deadEnd: boolean
   hotspots: Hotspot[]
   walls: Wall[]
