@@ -578,3 +578,216 @@
   margin-right: 4px;
   vertical-align: -1px;
 }
+
+/* ---------- Phase 4 : objets, visée, murs fissurés ---------- */
+.pickup {
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 0 6px rgba(200, 255, 154, 0.7));
+  animation: bob 1.4s steps(4) infinite;
+}
+@keyframes bob {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.wall {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  outline: 3px dashed transparent;
+  outline-offset: -3px;
+}
+.wall svg {
+  display: block;
+  pointer-events: none;
+}
+.wall:focus-visible {
+  outline-color: var(--select);
+}
+.wall.shake {
+  animation: shake 0.25s steps(4);
+}
+@keyframes shake {
+  25% { transform: translate(-4px, 2px); }
+  50% { transform: translate(4px, -2px); }
+  75% { transform: translate(-2px, -2px); }
+}
+.hole {
+  position: absolute;
+  background: radial-gradient(ellipse at 50% 55%, #000 0 45%, rgba(10, 4, 8, 0.85) 60%, transparent 72%);
+}
+.hole-hot {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.debris {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(#7a3a2a, #7a3a2a) 20% 30% / 12px 8px no-repeat,
+    linear-gradient(#5a2a20, #5a2a20) 70% 20% / 10px 10px no-repeat,
+    linear-gradient(#8a4a32, #8a4a32) 40% 60% / 14px 8px no-repeat,
+    linear-gradient(#6a3224, #6a3224) 80% 70% / 8px 8px no-repeat;
+  animation: fall 0.6s steps(6) forwards;
+}
+@keyframes fall {
+  to {
+    transform: translateY(120px);
+    opacity: 0;
+  }
+}
+
+.scene.aiming {
+  cursor: none;
+}
+.scene.aiming .hot:not(.pickup) {
+  pointer-events: none;
+}
+.scene.aiming .hot:not(.pickup) .lbl {
+  display: none;
+}
+.crosshair {
+  position: absolute;
+  left: -20px;
+  top: -20px;
+  pointer-events: none;
+}
+.gun {
+  position: absolute;
+  right: 30px;
+  bottom: 40px;
+  pointer-events: none;
+  transform: rotate(-12deg);
+  transform-origin: 80% 80%;
+}
+.gun.recoil {
+  animation: recoil 0.18s steps(3);
+}
+@keyframes recoil {
+  40% {
+    transform: rotate(-20deg) translate(16px, 10px);
+  }
+}
+.fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.beam {
+  animation: beam 0.2s steps(3) forwards;
+}
+@keyframes beam {
+  to {
+    opacity: 0;
+  }
+}
+.impact rect {
+  animation: spark 0.35s steps(5) forwards;
+}
+@keyframes spark {
+  from {
+    transform: rotate(var(--a)) translateX(0);
+  }
+  to {
+    transform: rotate(var(--a)) translateX(26px);
+    opacity: 0;
+  }
+}
+
+.slot.weapon {
+  width: auto;
+  height: 52px;
+  padding: 0 10px;
+  gap: 8px;
+}
+.slot.weapon.on {
+  border-color: var(--select);
+  box-shadow: inset -3px -3px 0 #2e2034, inset 3px 3px 0 #5c4862, 0 0 0 3px rgba(111, 208, 74, 0.5), 3px 3px 0 #000;
+}
+.slot.weapon .energy {
+  font-family: Silkscreen, monospace;
+  font-size: 16px;
+  color: var(--select-light);
+}
+
+.toast-zone {
+  position: absolute;
+  left: 50%;
+  top: 96px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.toast {
+  padding: 8px 16px;
+  background: rgba(18, 5, 12, 0.92);
+  border: 3px solid var(--select);
+  box-shadow: 4px 4px 0 #000;
+  font-size: 17px;
+  white-space: nowrap;
+  animation: toast 2.4s steps(12) both;
+}
+@keyframes toast {
+  0% { opacity: 0; transform: translateY(-8px); }
+  8%, 85% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; }
+}
+
+.inv {
+  width: 560px;
+}
+.invlist {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.invlist li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border: 2px solid rgba(34, 20, 10, 0.25);
+}
+.invicon {
+  width: 56px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #22140a;
+}
+.invtext {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 15px;
+}
+.invtext strong {
+  font-size: 18px;
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pickup,
+  .wall.shake,
+  .debris,
+  .gun.recoil,
+  .beam,
+  .impact rect,
+  .toast {
+    animation: none !important;
+  }
+}

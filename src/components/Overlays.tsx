@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react'
-import type { Article, ArticleKind, View } from '../data/views'
+import type { Article, ArticleKind, ItemId, View } from '../data/views'
+import { INTROS, ITEMS, type IntroId } from '../data/items'
 import { STYLES, WING_LIST } from '../data/wings'
 import { formatTime, loadEntries } from '../leaderboard'
 import { edgeKey, useGame } from '../store'
+import { ItemIcon } from './ItemIcon'
 
 const KIND_LABEL: Record<ArticleKind, string> = {
   info: 'INFO',
@@ -183,6 +185,79 @@ function LeaderboardDialog({ highlight }: { highlight?: number }) {
   )
 }
 
+function InventoryDialog() {
+  const close = useGame((s) => s.closeOverlay)
+  const inventory = useGame((s) => s.inventory)
+  const energy = useGame((s) => s.energy)
+  const equipped = useGame((s) => s.equipped)
+  const equip = useGame((s) => s.equip)
+  const consumeItem = useGame((s) => s.consumeItem)
+  const btn = useFocusOnMount<HTMLButtonElement>()
+  const owned = (Object.keys(ITEMS) as ItemId[]).filter((id) => (inventory[id] ?? 0) > 0)
+  return (
+    <div className="veil" onClick={close}>
+      <div className="cartel inv" role="dialog" aria-modal="true" aria-label="Inventaire" onClick={(e) => e.stopPropagation()}>
+        <span className="tag">INVENTAIRE · ÉNERGIE {energy}</span>
+        {owned.length === 0 ? (
+          <p className="cartel-text">Votre sac est vide. Explorez les annexes : on y trouve souvent des objets.</p>
+        ) : (
+          <ul className="invlist">
+            {owned.map((id) => {
+              const it = ITEMS[id]
+              return (
+                <li key={id}>
+                  <span className="invicon">
+                    <ItemIcon id={id} size={40} />
+                  </span>
+                  <span className="invtext">
+                    <strong>
+                      {it.name}
+                      {it.kind === 'consumable' ? ` ×${inventory[id]}` : ''}
+                    </strong>
+                    <span>{it.desc}</span>
+                  </span>
+                  {it.kind === 'weapon' ? (
+                    <button type="button" className="btn ghost" disabled={equipped === id} onClick={() => equip(id)}>
+                      {equipped === id ? 'Équipée' : 'Équiper'}
+                    </button>
+                  ) : (
+                    <button type="button" className="btn ghost" onClick={() => consumeItem(id)}>
+                      Utiliser
+                    </button>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        <span className="cartel-meta">I : inventaire · F ou clic droit : viser / ranger l’arme</span>
+        <button type="button" className="btn" ref={btn} onClick={close}>
+          Fermer
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// Description très courte d'un défi, montrée la première fois qu'on le rencontre.
+function IntroDialog({ id }: { id: IntroId }) {
+  const close = useGame((s) => s.closeOverlay)
+  const btn = useFocusOnMount<HTMLButtonElement>()
+  const intro = INTROS[id]
+  return (
+    <div className="veil" onClick={close}>
+      <div className="cartel" role="dialog" aria-modal="true" aria-label={intro.title} onClick={(e) => e.stopPropagation()}>
+        <span className="tag">DÉFI · LE CHRONOMÈTRE EST ARRÊTÉ</span>
+        <span className="cartel-title">{intro.title}</span>
+        <span className="cartel-text">{intro.text}</span>
+        <button type="button" className="btn" ref={btn} onClick={close}>
+          Compris
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function PauseDialog() {
   const close = useGame((s) => s.closeOverlay)
   const reset = useGame((s) => s.reset)
@@ -199,7 +274,7 @@ function PauseDialog() {
           <input type="checkbox" checked={scanlines} onChange={(e) => setScanlines(e.target.checked)} />
           Lignes de balayage (effet CRT)
         </label>
-        <span className="cartel-meta">M : carte · Retour arrière : demi-tour · Échap : pause</span>
+        <span className="cartel-meta">M : carte · I : inventaire · F / clic droit : viser · Retour arrière : demi-tour · Échap : pause</span>
         <div className="row">
           <button type="button" className="btn ghost" onClick={() => openLeaderboard()}>
             Classement
@@ -228,6 +303,10 @@ export function Overlays() {
       return <LeaderboardDialog highlight={overlay.highlight} />
     case 'pause':
       return <PauseDialog />
+    case 'inventory':
+      return <InventoryDialog />
+    case 'intro':
+      return <IntroDialog id={overlay.id} />
   }
 }
 

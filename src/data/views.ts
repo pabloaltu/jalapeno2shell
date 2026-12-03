@@ -40,6 +40,23 @@ export type Hotspot = HotspotBase &
     | { kind: 'examine'; article: Article }
   )
 
+export type ItemId = 'laser' | 'plasma' | 'energie' | 'huile'
+
+export interface Pickup {
+  id: string
+  item: ItemId
+  x: number
+  y: number
+}
+
+// Mur fissuré : un vrai ouvre un passage dérobé vers `to`, un leurre résiste.
+export interface Wall {
+  id: string
+  rect: Rect
+  real: boolean
+  to?: ViewId
+}
+
 export interface View {
   id: ViewId
   template: TemplateId
@@ -53,6 +70,8 @@ export interface View {
   heading: number // orientation du visiteur dans la salle : 0 nord, 1 est, 2 sud, 3 ouest
   deadEnd: boolean
   hotspots: Hotspot[]
+  walls: Wall[]
+  pickups: Pickup[]
 }
 
 export const STAGE = { width: 1280, height: 720 } as const
