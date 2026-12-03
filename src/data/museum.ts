@@ -11,8 +11,8 @@
 // branche en cul-de-sac. La disposition change à chaque visite.
 
 import { EVENTS } from './events'
-import { FLOOR, SLOTS, WALLS, type Rel } from './templates'
-import type { Article, Hotspot, ItemId, Pickup, StyleId, TemplateId, View, ViewId, Wall } from './views'
+import { FLOOR, MERCHANT_SPOT, SLOTS, SLOT_SPOT, WALLS, type Rel } from './templates'
+import type { Article, Hotspot, ItemId, Pickup, Station, StyleId, TemplateId, View, ViewId, Wall } from './views'
 import { WING_LIST } from './wings'
 
 export interface Museum {
@@ -132,6 +132,7 @@ interface Placed {
   order: number // rang sur le chemin principal (celui du parent pour une annexe)
   walls: Wall[]
   pickups: Pickup[]
+  stations: Station[]
 }
 
 function tryGenerate(seed: number): Placed[] | null {
@@ -156,7 +157,7 @@ function tryGenerate(seed: number): Placed[] | null {
     const spec = specs[i]
     used.add(key(x, y))
     if (i === specs.length - 1) {
-      placed[i] = { spec, id: spec.id, template: 'porte', x, y, heading, exits: { F: 'EXIT' }, style: spec.style, year: spec.year, order: i, walls: [], pickups: [] }
+      placed[i] = { spec, id: spec.id, template: 'porte', x, y, heading, exits: { F: 'EXIT' }, style: spec.style, year: spec.year, order: i, walls: [], pickups: [], stations: [] }
       return true
     }
     const templates: TemplateId[] = spec.fixed ? [spec.fixed] : shuffle(['porte', 'couloir', 'couloir', 'carrefour', 'carrefour'])
@@ -196,6 +197,7 @@ function tryGenerate(seed: number): Placed[] | null {
             order: i,
             walls: [],
             pickups: [],
+            stations: [],
           }
           return true
         }
@@ -244,6 +246,7 @@ function tryGenerate(seed: number): Placed[] | null {
         order: parent.order,
         walls: [],
         pickups: [],
+        stations: [],
       })
     })
   }
@@ -298,6 +301,21 @@ function decorate(all: Placed[], shuffle: <T>(a: T[]) => T[]) {
   free(annexes).slice(0, 8).forEach((p) => drop(p, 'energie'))
   free(mains).slice(0, 4).forEach((p) => drop(p, 'energie'))
   free(annexes).slice(0, 4).forEach((p) => drop(p, 'huile'))
+
+  // Un marchand et une machine à sous par aile, sur le chemin principal,
+  // dans des salles sans mur fissuré ni objet (pour ne rien recouvrir).
+  for (const wing of WING_LIST) {
+    const rooms = shuffle(mains.filter((p) => p.style === wing.id && p.walls.length === 0 && p.pickups.length === 0 && !used.has(p.id)))
+    const [shop, slot] = rooms
+    if (shop) {
+      used.add(shop.id)
+      shop.stations.push({ id: `${shop.id}:marchand`, kind: 'merchant', rect: MERCHANT_SPOT[shop.template] })
+    }
+    if (slot) {
+      used.add(slot.id)
+      slot.stations.push({ id: `${slot.id}:machine`, kind: 'slot', rect: SLOT_SPOT[slot.template] })
+    }
+  }
 }
 
 // ---------- Construction des vues ----------
@@ -343,6 +361,7 @@ function toView(p: Placed): View {
     hotspots,
     walls: p.walls,
     pickups: p.pickups,
+    stations: p.stations,
   }
 }
 

@@ -780,7 +780,162 @@
   cursor: default;
 }
 
+/* ---------- Phase 5 : jetons, marchands, machine à sous ---------- */
+.tokens {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+  padding: 2px 10px 2px 6px;
+  background: var(--panel);
+  border: 3px solid var(--text);
+  box-shadow: 3px 3px 0 #000;
+  font-family: Silkscreen, monospace;
+  font-size: 18px;
+  color: var(--gold-light);
+}
+.tokens .count {
+  min-width: 2ch;
+  animation: pop 0.3s steps(3);
+}
+@keyframes pop {
+  0% {
+    transform: translateY(-5px) scale(1.25);
+    color: var(--select-light);
+  }
+}
+
+.station {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  filter: drop-shadow(4px 4px 0 rgba(0, 0, 0, 0.55));
+}
+.station svg {
+  pointer-events: none;
+}
+.station-merchant svg {
+  animation: breathe 2.4s steps(2) infinite;
+  transform-origin: bottom center;
+}
+.station-slot svg {
+  animation: blink 1.2s steps(2) infinite;
+}
+@keyframes breathe {
+  50% {
+    transform: scaleY(1.02) translateY(-1px);
+  }
+}
+@keyframes blink {
+  50% {
+    filter: brightness(1.25);
+  }
+}
+
+.purse {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: Silkscreen, monospace;
+  font-size: 16px;
+  color: #22140a;
+}
+.shop {
+  width: 560px;
+}
+.shophead {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.shophead > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.shophead .cartel-title {
+  font-size: 22px;
+}
+
+.slotdlg {
+  width: 560px;
+}
+.reels {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  padding: 14px;
+  background: #22140a;
+  border: 4px solid var(--burgundy);
+  box-shadow: inset 0 0 0 3px #000;
+}
+.reel {
+  width: 92px;
+  height: 92px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--text);
+  border: 3px solid #000;
+}
+.reel.spin svg {
+  animation: roll 0.07s steps(2) infinite;
+}
+@keyframes roll {
+  50% {
+    transform: translateY(8px);
+  }
+}
+.reels.win .reel {
+  animation: winflash 0.4s steps(2) 4;
+}
+@keyframes winflash {
+  50% {
+    background: var(--select-light);
+  }
+}
+.slotmsg {
+  min-height: 1.4em;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+}
+.stakes {
+  align-items: center;
+}
+.stakes .purse {
+  margin-right: auto;
+}
+.btn.ghost.on {
+  background: var(--select);
+  color: #12050c;
+}
+.odds {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.odds caption {
+  text-align: left;
+  font-size: 14px;
+  color: #5a2c18;
+  margin-bottom: 4px;
+}
+.odds th,
+.odds td {
+  padding: 2px 6px;
+  text-align: left;
+  border-bottom: 2px solid rgba(34, 20, 10, 0.2);
+}
+.odds td svg {
+  vertical-align: middle;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .tokens .count,
+  .station svg,
+  .reel.spin svg,
+  .reels.win .reel,
   .pickup,
   .wall.shake,
   .debris,
