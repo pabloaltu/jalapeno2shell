@@ -1,4 +1,4 @@
-// Mascotte « Général Jalapeño » (défi CESI « Mascotte d'antan ») : état et réglages.
+// Mascotte « Général Jalo » (défi CESI « Mascotte d'antan ») : état et réglages.
 // Le joueur garde la main : il peut la réduire, la faire taire et régler sa fréquence.
 import { create } from 'zustand'
 
@@ -25,6 +25,7 @@ export interface MascotSettings {
 }
 
 const KEY = 'jalapeno2shell:mascot'
+const HELLO = ['À ton service, soldat. Que puis-je faire pour toi ?', 'Général Jalo, au rapport ! Un indice, un conseil ?']
 const DEFAULTS: MascotSettings = { talk: true, frequency: 3, reduced: false }
 /** Délai minimal entre deux remarques spontanées, selon le curseur de fréquence (en s). */
 export const GAP_S = [90, 45, 25, 12, 5] as const
@@ -46,15 +47,21 @@ function load(): MascotSettings {
 
 interface MascotState extends MascotSettings {
   bubble: Bubble | null
-  menu: boolean // menu d'aide ouvert
+  menu: boolean // dialogue avec le général ouvert
+  lines: string[] // répliques du dialogue (« Suite » pour avancer)
+  index: number
+  onStage: boolean // le général est dans le décor de la salle (accueil, bureau)
   pending: boolean // message manqué pendant que la mascotte est réduite
   mood: Mood
   lastSpoke: number
   say: (text: string, opts?: { mood?: Mood; priority?: Priority; actions?: MascotAction[]; sticky?: boolean; force?: boolean }) => boolean
   dismiss: () => void
   setMood: (m: Mood) => void
-  openMenu: () => void
+  openMenu: (lines?: string[]) => void
   closeMenu: () => void
+  next: () => void
+  answer: (text: string) => void
+  setOnStage: (on: boolean) => void
   update: (patch: Partial<MascotSettings>) => void
 }
 
@@ -71,6 +78,9 @@ export const useMascot = create<MascotState>()((set, get) => {
     ...load(),
     bubble: null,
     menu: false,
+    lines: [],
+    index: 0,
+    onStage: false,
     pending: false,
     mood: 'idle',
     lastSpoke: 0,
@@ -84,7 +94,7 @@ export const useMascot = create<MascotState>()((set, get) => {
         if (opts.priority !== 'high' && now - s.lastSpoke < GAP_S[s.frequency - 1] * 1000) return false
         if (s.bubble?.sticky) return false
       }
-      if (s.reduced && !opts.force) {
+      if (s.reduced && !s.onStage && !opts.force) {
         set({ pending: true })
         return false
       }
@@ -93,10 +103,13 @@ export const useMascot = create<MascotState>()((set, get) => {
     },
     dismiss: () => set({ bubble: null, mood: 'idle' }),
     setMood: (mood) => set({ mood }),
-    openMenu: () => set({ menu: true, bubble: null, pending: false, reduced: false, mood: 'talk' }),
+    openMenu: (lines) => set({ menu: true, lines: lines ?? [HELLO[Math.floor(Math.random() * HELLO.length)]], index: 0, bubble: null, pending: false, mood: 'talk' }),
     closeMenu: () => set({ menu: false, mood: 'idle' }),
+    next: () => set((s) => ({ index: Math.min(s.lines.length - 1, s.index + 1) })),
+    answer: (text) => set({ lines: [text], index: 0 }),
+    setOnStage: (onStage) => set({ onStage }),
     update: (patch) => {
-      set({ ...patch, ...(patch.reduced ? { bubble: null, menu: false } : {}), ...(patch.reduced === false ? { pending: false } : {}) })
+      set({ ...patch, ...(patch.reduced ? { bubble: null } : {}), ...(patch.reduced === false ? { pending: false } : {}) })
       save()
     },
   }

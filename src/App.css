@@ -1415,7 +1415,174 @@
   box-shadow: 0 0 0 4px var(--select), 4px 4px 0 #000;
 }
 
+/* ---------- Général Jalo : planches animées, décor, dialogue ---------- */
+.spr {
+  width: var(--w);
+  height: var(--h);
+  background-repeat: no-repeat;
+  background-size: calc(var(--w) * 4) var(--h);
+  image-rendering: pixelated;
+}
+.spr.play {
+  animation: f4 var(--d, 0.72s) steps(4) infinite;
+}
+@keyframes f4 {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: calc(var(--w) * -4) 0;
+  }
+}
+.mascot-hop {
+  display: block;
+  animation: hop 0.4s steps(4);
+}
+.scene-img.bob {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: bob-y 1.8s steps(2) infinite alternate;
+}
+@keyframes bob-y {
+  to {
+    transform: translateY(4px);
+  }
+}
+.hot.station.baked {
+  background: transparent;
+}
+.jalo-walk {
+  position: absolute;
+  transform-origin: 50% 100%;
+  pointer-events: none;
+  animation: jalo-walk 4.2s linear both;
+}
+@keyframes jalo-walk {
+  from {
+    left: 520px;
+    top: 260px;
+    transform: scale(0.55);
+  }
+  to {
+    left: 840px;
+    top: 390px;
+    transform: scale(1);
+  }
+}
+.jalo-host {
+  position: absolute;
+}
+.jalo-greet {
+  left: 840px;
+  top: 390px;
+}
+.jalo-desk {
+  left: 820px;
+  top: 320px;
+}
+.jhot {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  outline: 3px dashed transparent;
+  outline-offset: -3px;
+}
+.jhot:hover,
+.jhot:focus-visible {
+  outline-color: var(--select);
+}
+.jalo-say {
+  position: absolute;
+  left: 30px;
+  top: -24px;
+  max-width: 320px;
+  padding: 6px 10px;
+  background: #12050c;
+  border: 3px solid #ecc858;
+  box-shadow: 3px 3px 0 #000;
+  font-family: Silkscreen, monospace;
+  font-size: 13px;
+  color: #f4ead6;
+  pointer-events: none;
+  animation: bub 1.2s steps(2) infinite alternate;
+}
+.world.mirror .jalo-say {
+  transform: scaleX(-1);
+}
+@keyframes bub {
+  to {
+    translate: 0 -4px;
+  }
+}
+.jalo-dialog {
+  position: absolute;
+  left: 50%;
+  bottom: 130px;
+  transform: translateX(-50%);
+  width: 760px;
+  display: flex;
+  gap: 18px;
+  padding: 14px;
+  background: #12050c;
+  border: 4px solid #ecc858;
+  box-shadow: 6px 6px 0 #000;
+  color: #f4ead6;
+}
+.jalo-portrait {
+  flex: none;
+  width: 208px;
+  height: 200px;
+  background: #4c0a18;
+  border: 3px solid #ecc858;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.jalo-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.jalo-body .tag {
+  color: #ecc858;
+}
+.jalo-line {
+  flex: 1;
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.35;
+}
+.jalo-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.jalo-buttons .btn {
+  align-self: auto;
+  min-height: 40px;
+  padding: 0 12px;
+}
+.jalo-dialog .mascot-settings {
+  border-color: rgba(236, 200, 88, 0.4);
+  color: #f4ead6;
+}
+.mascot-tab .spr {
+  margin: -2px 0 0 -6px;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .spr.play,
+  .mascot-hop,
+  .scene-img.bob,
+  .jalo-walk,
+  .jalo-say,
   .mascot-btn,
   .mascot-btn img,
   .zzz,

@@ -26,7 +26,8 @@ function useStageScale() {
 // Chronomètre : avance seulement en partie, et s'arrête pendant la pause.
 function useGameClock() {
   // arrêté aussi pendant la présentation d'un défi et sur la borne d'arcade (temps suspendu)
-  const running = useGame((s) => s.phase === 'playing' && s.overlay?.type !== 'pause' && s.overlay?.type !== 'intro' && s.overlay?.type !== 'breakout')
+  const talking = useMascot((s) => s.menu) // dialogue avec le général : le temps est suspendu
+  const running = useGame((s) => s.phase === 'playing' && s.overlay?.type !== 'pause' && s.overlay?.type !== 'intro' && s.overlay?.type !== 'breakout') && !talking
   const tick = useGame((s) => s.tick)
   useEffect(() => {
     if (!running) return

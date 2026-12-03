@@ -8,7 +8,9 @@ import { useGame } from '../store'
 import { Icon } from './Icon'
 import { ItemIcon } from './ItemIcon'
 import { Pixel } from './Pixel'
-import { ARCADE, MERCHANT, SLOT_MACHINE } from '../data/sprites'
+import { ARCADE } from '../data/sprites'
+import { useMascot } from '../mascot'
+import { JaloStage } from './Jalo'
 import { Walls } from './Walls'
 
 // Champ de vision resserré (zoom) : la souris fait pivoter le regard sur toute l'image.
@@ -23,7 +25,6 @@ const swapText = (s: string) => s.replace(/droite|gauche/, (m) => (m === 'droite
 const swapIcon = (i: IconName): IconName => (i === 'left' ? 'right' : i === 'right' ? 'left' : i)
 
 const STATION_LABEL = { merchant: 'Parler au marchand', slot: 'Jouer à la machine à sous', arcade: "Jouer à la borne d'arcade" }
-const STATION_SPRITE = { merchant: MERCHANT, slot: SLOT_MACHINE, arcade: ARCADE }
 
 // Porte du temps : son effet change au rythme du chronomètre ; le badge l'annonce.
 function DoorHot({ h, mirrored, hinted, onGo }: { h: Extract<Hotspot, { kind: 'go' }>; mirrored: boolean; hinted: boolean; onGo: () => void }) {
@@ -77,6 +78,7 @@ export function Scene() {
   const shoot = useGame((s) => s.shoot)
   const toggleAim = useGame((s) => s.toggleAim)
   const openStation = useGame((s) => s.openStation)
+  const setOnStage = useMascot((s) => s.setOnStage)
   const passDoor = useGame((s) => s.passDoor)
   const mirrored = useGame((s) => s.mirror > 0)
   const arcadePlayed = useGame((s) => s.arcadePlayed)
@@ -89,6 +91,12 @@ export function Scene() {
   const pointer = useRef({ x: STAGE.width / 2, y: STAGE.height / 2 }) // dernière position du curseur
   const [fx, setFx] = useState<Fx[]>([])
   const style = STYLES[view.style]
+
+  // le général Jalo est-il dans le décor de cette salle ? (le coin de l'écran se vide alors)
+  useEffect(() => {
+    setOnStage(!!view.host)
+    return () => setOnStage(false)
+  }, [view.host, setOnStage])
 
   const apply = () => {
     if (layer.current) layer.current.style.transform = `translate(${pos.current.x}px, ${pos.current.y}px) scale(${ZOOM})`
@@ -196,24 +204,38 @@ export function Scene() {
             height={STAGE.height}
             draggable={false}
           />
+          {view.overlay && <img className="scene-img bob" src={view.overlay} style={{ filter: style.filter }} alt="" width={STAGE.width} height={STAGE.height} draggable={false} />}
           <Walls walls={view.walls} />
           {view.stations.map((st) => {
             const label = st.kind === 'arcade' && arcadePlayed.includes(st.id) ? "Borne d'arcade (partie jouée)" : STATION_LABEL[st.kind]
+            const open = (e: MouseEvent) => {
+              e.stopPropagation() // pas de tir sur les personnages ni les machines
+              openStation(st.id, st.kind)
+            }
             return (
-              <button
-                key={st.id}
-                type="button"
-                className={`hot station station-${st.kind}`}
-                aria-label={label}
-                style={{ left: st.rect.x, top: st.rect.y, width: st.rect.w, height: st.rect.h }}
-                onClick={(e) => {
-                  e.stopPropagation() // pas de tir sur les personnages
-                  openStation(st.id, st.kind)
-                }}
-              >
-                <Pixel rows={STATION_SPRITE[st.kind]} size={st.rect.h} />
-                <span className="lbl">{label}</span>
-              </button>
+              <span key={st.id}>
+                <button
+                  type="button"
+                  className={`hot station station-${st.kind}${st.baked ? ' baked' : ''}`}
+                  aria-label={label}
+                  style={{ left: st.rect.x, top: st.rect.y, width: st.rect.w, height: st.rect.h }}
+                  onClick={open}
+                >
+                  {!st.baked && st.kind === 'arcade' && <Pixel rows={ARCADE} size={st.rect.h} />}
+                  <span className="lbl">{label}</span>
+                </button>
+                {st.extra && (
+                  <button
+                    type="button"
+                    className="hot station baked"
+                    aria-label={st.extra.label}
+                    style={{ left: st.extra.rect.x, top: st.extra.rect.y, width: st.extra.rect.w, height: st.extra.rect.h }}
+                    onClick={open}
+                  >
+                    <span className="lbl">{st.extra.label}</span>
+                  </button>
+                )}
+              </span>
             )
           })}
           {view.hotspots.map((h) =>
@@ -253,6 +275,7 @@ export function Scene() {
                 <span className="lbl">Ramasser : {ITEMS[p.item].name}</span>
               </button>
             ))}
+          {view.host && <JaloStage host={view.host} />}
           </div>
         </div>
       </div>
