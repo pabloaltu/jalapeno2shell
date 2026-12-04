@@ -12,6 +12,7 @@ import { MascotSettingsForm } from './MascotSettings'
 import { SoundSettingsForm } from './SoundSettings'
 import { ItemIcon } from './ItemIcon'
 import { Pixel } from './Pixel'
+import { SphinxDialog } from './Sphinx'
 import { MERCHANT, SYMBOL_SPRITES } from '../data/sprites'
 
 const KIND_LABEL: Record<ArticleKind, string> = {
@@ -633,6 +634,7 @@ function PauseDialog() {
         </div>
         <span className="cartel-meta">Portes du temps : leur badge change toutes les 3 s (calme, miroir, téléport, saut ±).</span>
         <span className="cartel-meta">Jetons : fiches lues, nouvelles ailes, passages dérobés. Jeu sans argent réel.</span>
+        <span className="cartel-meta">Sortie : le Sphinx, père de Jalapeño, pose une question sur votre visite. Une IA juge votre réponse.</span>
         <span className="cartel-meta">H ou Ctrl+K : appeler le général Jalo (indice, aide)</span>
         <span className="cartel-meta">M : carte · I : inventaire · F / clic droit : viser · Retour arrière : demi-tour · S : son · Échap : pause</span>
         <div className="row">
@@ -673,6 +675,8 @@ export function Overlays() {
       return <SlotDialog />
     case 'blackjack':
       return <BlackjackTable />
+    case 'sphinx':
+      return <SphinxDialog />
     case 'quiz':
       return <QuizPanel room={overlay.room} />
   }
