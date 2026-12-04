@@ -1,6 +1,8 @@
-// Serveur du classement (défi Lasergame « Dédale ») : Node 24 sans dépendance.
+// Serveur du classement (défi Lasergame « Dédale ») : Node 24 + MySQL.
 //   node server/index.ts          → API sur http://localhost:8787 (et le jeu compilé s'il existe)
-// Variables : PORT, SCORES_DB (fichier SQLite), ALLOWED_ORIGIN (CORS, si le jeu est hébergé ailleurs).
+// Variables : PORT, DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME (voir .env.example),
+//             ALLOWED_ORIGIN (CORS, si le jeu est hébergé ailleurs).
+// Au démarrage, les migrations en attente (server/migrations) sont appliquées.
 //
 //   GET  /api/health
 //   GET  /api/scores?by=score|time&limit=10   → { entries, total }
@@ -8,48 +10,47 @@
 //
 // Le score est recalculé ici : le client n'envoie que les mesures de la partie.
 
-import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs'
+import { createReadStream, existsSync, statSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
+import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise'
 import { computeScore } from '../src/score.ts'
+import { createPool, dbConfig } from './db.ts'
+import { migrate } from './migrate.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const PORT = Number(process.env.PORT ?? 8787)
-const DB_PATH = process.env.SCORES_DB ?? join(ROOT, 'server', 'data', 'scores.sqlite')
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN ?? ''
 const DIST = join(ROOT, 'dist')
 const MAX_BODY = 2048
 const NAME_MAX = 16
 
 // ---------- Base de données ----------
-mkdirSync(dirname(DB_PATH), { recursive: true })
-const db = new DatabaseSync(DB_PATH)
-db.exec(`
-  CREATE TABLE IF NOT EXISTS scores (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL,
-    ms INTEGER NOT NULL,
-    rooms INTEGER NOT NULL,
-    clicks INTEGER NOT NULL,
-    tokens INTEGER NOT NULL,
-    doors INTEGER NOT NULL,
-    seed INTEGER,
-    score INTEGER NOT NULL,
-    created_at INTEGER NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS scores_by_score ON scores (score DESC, ms ASC, id ASC);
-  CREATE INDEX IF NOT EXISTS scores_by_time ON scores (ms ASC, id ASC);
-`)
-const insert = db.prepare(
-  'INSERT INTO scores (name, ms, rooms, clicks, tokens, doors, seed, score, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-)
-const countAll = db.prepare('SELECT COUNT(*) AS n FROM scores')
-const rankByScore = db.prepare('SELECT COUNT(*) AS n FROM scores WHERE score > ? OR (score = ? AND (ms < ? OR (ms = ? AND id < ?)))')
-const rankByTime = db.prepare('SELECT COUNT(*) AS n FROM scores WHERE ms < ? OR (ms = ? AND id < ?)')
-const topByScore = db.prepare('SELECT id, name, ms, rooms, clicks, tokens, doors, score, created_at FROM scores ORDER BY score DESC, ms ASC, id ASC LIMIT ?')
-const topByTime = db.prepare('SELECT id, name, ms, rooms, clicks, tokens, doors, score, created_at FROM scores ORDER BY ms ASC, id ASC LIMIT ?')
+await migrate({ log: (m) => console.log(`[migrations] ${m}`) })
+const db = createPool()
+
+const COLS = 'id, name, ms, rooms, clicks, tokens, doors, score, created_at'
+async function count(sql: string, params: unknown[] = []) {
+  const [rows] = await db.query<RowDataPacket[]>(sql, params)
+  return Number(rows[0].n)
+}
+const countAll = () => count('SELECT COUNT(*) AS n FROM scores')
+const rankByScore = (score: number, ms: number, id: number) =>
+  count('SELECT COUNT(*) AS n FROM scores WHERE score > ? OR (score = ? AND (ms < ? OR (ms = ? AND id < ?)))', [score, score, ms, ms, id])
+const rankByTime = (ms: number, id: number) => count('SELECT COUNT(*) AS n FROM scores WHERE ms < ? OR (ms = ? AND id < ?)', [ms, ms, id])
+async function top(by: 'score' | 'time', limit: number) {
+  const order = by === 'time' ? 'ms ASC, id ASC' : 'score DESC, ms ASC, id ASC'
+  const [rows] = await db.query<RowDataPacket[]>(`SELECT ${COLS} FROM scores ORDER BY ${order} LIMIT ?`, [limit])
+  return rows as Row[]
+}
+async function insert(run: Run, score: number, at: number) {
+  const [res] = await db.query<ResultSetHeader>(
+    'INSERT INTO scores (name, ms, rooms, clicks, tokens, doors, seed, score, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [run.name, run.ms, run.rooms, run.clicks, run.tokens, run.doors, run.seed, score, at],
+  )
+  return res.insertId
+}
 
 // ---------- Validation ----------
 type Run = { name: string; ms: number; rooms: number; clicks: number; tokens: number; doors: number; seed: number | null }
@@ -120,19 +121,21 @@ function readBody(req: IncomingMessage): Promise<unknown> {
   })
 }
 
-type Row = { id: number; name: string; ms: number; rooms: number; clicks: number; tokens: number; doors: number; score: number; created_at: number }
-const publicEntry = (r: Row, rank: number) => ({ id: r.id, rank, name: r.name, ms: r.ms, rooms: r.rooms, clicks: r.clicks, tokens: r.tokens, doors: r.doors, score: r.score, at: r.created_at })
+type Row = RowDataPacket & { id: number; name: string; ms: number; rooms: number; clicks: number; tokens: number; doors: number; score: number; created_at: number }
+const publicEntry = (r: Row, rank: number) => ({ id: r.id, rank, name: r.name, ms: r.ms, rooms: r.rooms, clicks: r.clicks, tokens: r.tokens, doors: r.doors, score: r.score, at: Number(r.created_at) })
 
 async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
-  if (url.pathname === '/api/health') return send(res, 200, { ok: true })
+  if (url.pathname === '/api/health') {
+    await db.query('SELECT 1')
+    return send(res, 200, { ok: true })
+  }
   if (url.pathname !== '/api/scores') return send(res, 404, { error: 'Introuvable' })
 
   if (req.method === 'GET') {
     const by = url.searchParams.get('by') === 'time' ? 'time' : 'score'
     const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit')) || 10))
-    const rows = (by === 'time' ? topByTime : topByScore).all(limit) as Row[]
-    const { n } = countAll.get() as { n: number }
-    return send(res, 200, { by, total: n, entries: rows.map((r, i) => publicEntry(r, i + 1)) })
+    const [rows, total] = await Promise.all([top(by, limit), countAll()])
+    return send(res, 200, { by, total, entries: rows.map((r, i) => publicEntry(r, i + 1)) })
   }
 
   if (req.method === 'POST') {
@@ -149,11 +152,8 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     if (typeof run === 'string') return send(res, 400, { error: run })
     const score = computeScore(run)
     const at = Date.now()
-    const { lastInsertRowid } = insert.run(run.name, run.ms, run.rooms, run.clicks, run.tokens, run.doors, run.seed, score, at)
-    const id = Number(lastInsertRowid)
-    const { n: before } = rankByScore.get(score, score, run.ms, run.ms, id) as { n: number }
-    const { n: beforeTime } = rankByTime.get(run.ms, run.ms, id) as { n: number }
-    const { n: total } = countAll.get() as { n: number }
+    const id = await insert(run, score, at)
+    const [before, beforeTime, total] = await Promise.all([rankByScore(score, run.ms, id), rankByTime(run.ms, id), countAll()])
     return send(res, 201, { id, rank: before + 1, rankTime: beforeTime + 1, total, score, at })
   }
 
@@ -210,4 +210,12 @@ const server = createServer((req, res) => {
   serveStatic(res, url)
 })
 
-server.listen(PORT, () => console.log(`Classement : http://localhost:${PORT}/api/scores (base ${DB_PATH})`))
+server.listen(PORT, () => {
+  const c = dbConfig()
+  console.log(`Classement : http://localhost:${PORT}/api/scores (MySQL ${c.user}@${c.host}:${c.port}/${c.database})`)
+})
+
+// arrêt propre (systemctl restart) : on termine les requêtes puis on ferme le pool
+for (const sig of ['SIGTERM', 'SIGINT'] as const) {
+  process.on(sig, () => server.close(() => void db.end().finally(() => process.exit(0))))
+}
