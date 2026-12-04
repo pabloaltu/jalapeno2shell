@@ -5,7 +5,7 @@ import { Mascot } from './components/Mascot'
 import { useGameAudio } from './components/useGameAudio'
 import { Overlays } from './components/Overlays'
 import { Scene } from './components/Scene'
-import { EndScreen, StartScreen } from './components/Screens'
+import { CoverScreen, EndScreen, StartScreen } from './components/Screens'
 import { STAGE } from './data/views'
 import { STYLES } from './data/wings'
 import { useMascot } from './mascot'
@@ -27,9 +27,9 @@ function useStageScale() {
 
 // Chronomètre : avance seulement en partie, et s'arrête pendant la pause.
 function useGameClock() {
-  // arrêté aussi pendant la présentation d'un défi
+  // arrêté aussi pendant la présentation d'un défi et face au Sphinx (le temps de réflexion et de jugement ne compte pas)
   const talking = useMascot((s) => s.menu) // dialogue avec le général : le temps est suspendu
-  const running = useGame((s) => s.phase === 'playing' && s.overlay?.type !== 'pause' && s.overlay?.type !== 'intro') && !talking
+  const running = useGame((s) => s.phase === 'playing' && s.overlay?.type !== 'pause' && s.overlay?.type !== 'intro' && s.overlay?.type !== 'sphinx') && !talking
   const tick = useGame((s) => s.tick)
   useEffect(() => {
     if (!running) return
@@ -69,7 +69,7 @@ function useKeyboard() {
         return
       }
       // S : couper ou remettre le son (pas pendant la saisie du nom)
-      if (k === 's' && !e.ctrlKey && !e.metaKey && !(e.target instanceof HTMLInputElement)) {
+      if (k === 's' && !e.ctrlKey && !e.metaKey && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
         useSound.getState().toggleMute()
         return
       }
@@ -105,6 +105,7 @@ export default function App() {
         className="stage"
         style={{ transform: `translate(-50%, -50%) scale(${scale})`, '--accent': accent } as CSSProperties}
       >
+        {phase === 'cover' && <CoverScreen />}
         {phase === 'start' && <StartScreen />}
         {phase === 'playing' && (
           <>

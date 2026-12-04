@@ -43,6 +43,8 @@ body {
   overflow: hidden;
   font-family: 'Pixelify Sans', monospace;
   color: var(--text);
+  /* les ligatures « fi » / « fl » de la police pixel s'affichent mal (« Aiche ») */
+  font-variant-ligatures: none;
 }
 
 button {

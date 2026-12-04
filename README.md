@@ -49,3 +49,16 @@ Ajouter des fichiers :
   (même chose avec `prod/` pour la prod).
 
 Formats servis : png, jpg, gif, webp, avif, svg, ico, mp3, ogg, wav, m4a, mp4, webm, woff2.
+
+## Page de garde et Sphinx
+
+- La **page de garde** (`CoverScreen` dans `src/components/Screens.tsx`) s'affiche avant la saisie du nom ;
+  ses textes sont dans `src/data/cover.ts`. Le bouton « Règles » de l'accueil la rouvre.
+- Le **Sphinx**, père de Jalapeño, garde la porte de la salle « Sortie » : il pose une question sur la visite
+  (`src/data/sphinx.ts`), le joueur répond en texte libre, et **une IA juge si la réponse est concevable**.
+  Réponse refusée : +5 s et nouvelle question. Le chronomètre est arrêté pendant la rencontre.
+- Le jugement se fait côté serveur (`server/sphinx.ts`, route `POST /api/sphinx`) avec l'API Anthropic.
+  Variables à ajouter dans `/etc/jalapeville/<env>.env` : `ANTHROPIC_API_KEY` (et, en option, `SPHINX_MODEL`).
+  La clé ne doit jamais être mise dans le front. Sans clé ou si l'API est injoignable, le jeu juge lui-même
+  par mots-clés (`localJudge`) : la sortie n'est jamais bloquée.
+- Pour tester en local : renseigner `ANTHROPIC_API_KEY` dans `.env`, puis `npm run server` et `npm run dev`.
