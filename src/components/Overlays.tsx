@@ -1,20 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Article, ArticleKind, ItemId, StyleId, View } from '../data/views'
+import type { Article, ArticleKind, ItemId, StyleId, View, WingId } from '../data/views'
 import { ODDS, PAIR_MULT, P_LOSE, RTP, STAKES, SYMBOLS, deNoun, pct, symbolInfo, type SpinResult, type SymbolId } from '../data/casino'
 import { INTROS, ITEMS, PRODUCTS, WEAPONS, type IntroId } from '../data/items'
 import type { EventChapter } from '../data/events'
+import type { PopItem } from '../data/popculture'
+import { EGGS, EGG_LIST } from '../data/eggs'
 import { STYLES, WING_LIST } from '../data/wings'
 import { mediaUrl } from '../media'
 import { fetchBoard, formatTime, type Board, type Entry, type Ranking } from '../leaderboard'
 import { SCORE_RULES } from '../score'
 import { edgeKey, useGame } from '../store'
 import { BlackjackTable } from './Blackjack'
+import { Carousel } from './Carousel'
 import { QuizPanel } from './Quiz'
 import { MascotSettingsForm } from './MascotSettings'
 import { SoundSettingsForm } from './SoundSettings'
 import { ItemIcon } from './ItemIcon'
 import { Pixel } from './Pixel'
-import { MERCHANT, SYMBOL_SPRITES } from '../data/sprites'
+import { SYMBOL_SPRITES } from '../data/sprites'
+import merchantMusee from '../assets/merchant/musee.png'
+import merchantModerne from '../assets/merchant/moderne.png'
+import merchantFutur from '../assets/merchant/futur.png'
+import merchantRuines from '../assets/merchant/ruines.png'
 
 const KIND_LABEL: Record<ArticleKind, string> = {
   info: 'INFO',
@@ -23,6 +30,8 @@ const KIND_LABEL: Record<ArticleKind, string> = {
   anticipation: 'ANTICIPATION',
   prospective: 'PROSPECTIVE',
   fiction: 'FICTION ASSUMÉE',
+  culture: 'CULTURE POP & FUN FACTS',
+  'culture-fiction': 'CULTURE POP IMAGINÉE',
 }
 
 function useFocusOnMount<T extends HTMLElement>() {
@@ -34,56 +43,108 @@ function useFocusOnMount<T extends HTMLElement>() {
 function CartelDialog({ article }: { article: Article }) {
   const close = useGame((s) => s.closeOverlay)
   const btn = useFocusOnMount<HTMLButtonElement>()
+  const wide = !!(article.chapters || article.items)
   return (
     <div className="veil" onClick={close}>
-      <div className={article.chapters ? 'cartel article' : 'cartel'} role="dialog" aria-modal="true" aria-label="Cartel" onClick={(e) => e.stopPropagation()}>
-        <span className="tag">CARTEL · {KIND_LABEL[article.kind]}</span>
-        <span className="cartel-title">{article.title}</span>
-        <span className="cartel-meta">{article.meta}</span>
-        {article.chapters ? <CartelChapters chapters={article.chapters} /> : <span className="cartel-text">{article.text}</span>}
-        <button type="button" className="btn" ref={btn} onClick={close}>
-          Fermer
-        </button>
+      <div className={wide ? 'cartel article' : 'cartel'} role="dialog" aria-modal="true" aria-label="Cartel" onClick={(e) => e.stopPropagation()}>
+        <div className="cartel-head">
+          <div>
+            <span className="tag">CARTEL · {KIND_LABEL[article.kind]}</span>
+            <span className="cartel-title">{article.title}</span>
+            <span className="cartel-meta">{article.meta}</span>
+          </div>
+          <button type="button" className="btn" ref={btn} onClick={close}>
+            Fermer
+          </button>
+        </div>
+        {article.chapters ? (
+          <CartelChapters chapters={article.chapters} />
+        ) : article.items ? (
+          <CartelItems year={article.year} items={article.items} />
+        ) : (
+          <span className="cartel-text">{article.text}</span>
+        )}
       </div>
     </div>
   )
 }
 
-// Articles complets de l'année : une image pixel art (bucket S3) avant chaque paragraphe qui en change.
-// La légende est dessinée dans l'image ; sans S3 (dev local), l'image manquante est masquée.
+// Articles complets de l'année, en carrousel : une page par paragraphe, avec son image pixel art
+// (bucket S3). Plus besoin de faire défiler. Sans S3 (dev local), l'image manquante est masquée.
 function CartelChapters({ chapters }: { chapters: EventChapter[] }) {
   const many = chapters.length > 1
-  return (
-    <div className="cartel-scroll" tabIndex={0} aria-label="Texte de la fiche">
-      {chapters.map((c) => (
-        <section key={c.id} className="cartel-chapter">
-          {(many || c.kind === 'anticipation') && (
+  const pages = chapters.flatMap((c) =>
+    c.paragraphs.map((p, i) => ({
+      key: `${c.id}:${i}`,
+      title: many ? c.title : undefined,
+      node: (
+        <div className="cartel-page">
+          {(many || c.kind === 'anticipation' || c.secret) && (
             <h3 className="cartel-chapter-title">
               {many && c.title}
               {c.secret && <span className="cartel-badge secret">SALLE SECRÈTE</span>}
               {c.kind === 'anticipation' && <span className="cartel-badge">ANTICIPATION</span>}
             </h3>
           )}
-          {c.paragraphs.map((p, i) => (
-            <div key={i} className="cartel-para">
-              {p.image !== c.paragraphs[i - 1]?.image && (
-                <img
-                  className="cartel-img"
-                  src={mediaUrl(`musee/${p.image}`)}
-                  alt=""
-                  width={1280}
-                  height={720}
-                  loading="lazy"
-                  onError={(e) => (e.currentTarget.hidden = true)}
-                />
-              )}
-              <p className="cartel-text">{p.text}</p>
-            </div>
-          ))}
-        </section>
-      ))}
-    </div>
+          <img
+            className="cartel-img"
+            src={mediaUrl(`musee/${p.image}`)}
+            alt=""
+            width={1280}
+            height={720}
+            onError={(e) => (e.currentTarget.hidden = true)}
+          />
+          <p className="cartel-text">{p.text}</p>
+        </div>
+      ),
+    })),
   )
+  return <Carousel slides={pages} label="Texte de la fiche" className="cartel-carousel" />
+}
+
+// Culture pop, Internet, mèmes et fun facts : une trouvaille par page, en vignette.
+const POP_COLOR: Record<string, string> = {
+  MÈME: '#c0303a',
+  INTERNET: '#2f7fd0',
+  'JEU VIDÉO': '#6fd04a',
+  ÉCRANS: '#b36bff',
+  MUSIQUE: '#ff8a3c',
+  SPORT: '#1f9a8a',
+  SCIENCE: '#3ec7c7',
+  'FUN FACT': '#ecc858',
+  'EASTER EGG': '#ff5fd2',
+}
+function CartelItems({ year, items }: { year: number; items: PopItem[] }) {
+  const pages = items.map((it, i) => ({
+    key: `${i}:${it.title}`,
+    title: it.title,
+    node: (
+      <div className={`pop-page${it.tag === 'EASTER EGG' ? ' egg' : ''}`}>
+        <div className="pop-card" style={{ ['--pop' as string]: POP_COLOR[it.tag] ?? '#ecc858' }} aria-hidden="true">
+          <span className="pop-year">{year}</span>
+          <span className="pop-tag">{it.tag}</span>
+          <span className="pop-glyph">{POP_GLYPH[it.tag] ?? '★'}</span>
+        </div>
+        <div className="pop-body">
+          <span className="cartel-badge">{it.tag}</span>
+          <h3 className="pop-title">{it.title}</h3>
+          <p className="cartel-text">{it.text}</p>
+        </div>
+      </div>
+    ),
+  }))
+  return <Carousel slides={pages} label="Trouvailles de la salle" className="cartel-carousel" />
+}
+const POP_GLYPH: Record<string, string> = {
+  MÈME: ':-)',
+  INTERNET: 'www',
+  'JEU VIDÉO': 'A+B',
+  ÉCRANS: '[>]',
+  MUSIQUE: '♪',
+  SPORT: '1-0',
+  SCIENCE: '∗',
+  'FUN FACT': '!',
+  'EASTER EGG': '?',
 }
 
 // Symboles des salles sur la carte, selon ce qu'on peut y faire.
@@ -197,7 +258,7 @@ function MapDialog() {
             .map((v) => {
               const mark = roomMark(v, museum.entry)
               return mark ? (
-                <text key={`m${v.id}`} x={cx(v)} y={cy(v) + S * 0.22} textAnchor="middle" fontFamily="'Pixelify Sans', monospace" fontWeight={700} fontSize={S * 0.66} fill="#12050c">
+                <text key={`m${v.id}`} x={cx(v)} y={cy(v) + S * 0.22} textAnchor="middle" fontFamily="'Jersey 15', sans-serif" fontWeight={700} fontSize={S * 0.66} fill="#12050c">
                   {mark.glyph}
                 </text>
               ) : null
@@ -437,6 +498,9 @@ function IntroDialog({ id }: { id: IntroId }) {
   )
 }
 
+// le marchand tel qu'il est dessiné dans l'échoppe de chaque aile
+const MERCHANT_IMG: Record<WingId, string> = { musee: merchantMusee, moderne: merchantModerne, futur: merchantFutur, ruines: merchantRuines }
+
 const MERCHANTS: Record<StyleId, string> = {
   ruines: 'Gaspard, pilleur de vestiges',
   musee: 'Inès, revendeuse de gadgets',
@@ -448,6 +512,7 @@ const MERCHANTS: Record<StyleId, string> = {
 function ShopDialog({ station }: { station: string }) {
   const close = useGame((s) => s.closeOverlay)
   const style = useGame((s) => s.museum.views[s.current].style)
+  const theme = useGame((s) => s.museum.views[s.current].theme)
   const tokens = useGame((s) => s.tokens)
   const sold = useGame((s) => s.sold)
   const buy = useGame((s) => s.buy)
@@ -456,7 +521,7 @@ function ShopDialog({ station }: { station: string }) {
     <div className="veil" onClick={close}>
       <div className="cartel shop" role="dialog" aria-modal="true" aria-label="Marchand" onClick={(e) => e.stopPropagation()}>
         <div className="shophead">
-          <Pixel rows={MERCHANT} size={72} />
+          <img className="shop-merchant" src={MERCHANT_IMG[theme]} alt="" width={84} height={88} />
           <div>
             <span className="tag">MARCHAND · {STYLES[style].name.toUpperCase()}</span>
             <span className="cartel-title">{MERCHANTS[style]}</span>
@@ -661,6 +726,7 @@ function PauseDialog() {
   const close = useGame((s) => s.closeOverlay)
   const reset = useGame((s) => s.reset)
   const openLeaderboard = useGame((s) => s.openLeaderboard)
+  const eggs = useGame((s) => s.eggs)
   const btn = useFocusOnMount<HTMLButtonElement>()
   return (
     <div className="veil" onClick={close}>
@@ -676,6 +742,17 @@ function PauseDialog() {
         <span className="cartel-meta">Sortie : le colonel garde la porte et pose des questions sur le musée. Jalo, aidé d’une IA, peut vous souffler la réponse.</span>
         <span className="cartel-meta">H ou Ctrl+K : appeler le général Jalo (indice, aide)</span>
         <span className="cartel-meta">M : carte · I : inventaire · F / clic droit : viser · Retour arrière : demi-tour · S : son · Échap : pause</span>
+        <span className="cartel-meta">
+          Easter eggs trouvés : {eggs.length} / {EGG_LIST.length}
+          {eggs.length === 0 && ' · des indices se cachent dans les fiches des salles annexes'}
+        </span>
+        {eggs.length > 0 && (
+          <span className="eggs-found">
+            {eggs.map((id) => (
+              <span key={id}>{EGGS[id].name}</span>
+            ))}
+          </span>
+        )}
         <div className="row">
           <button type="button" className="btn ghost" onClick={() => openLeaderboard()}>
             Classement

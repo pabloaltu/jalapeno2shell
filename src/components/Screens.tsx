@@ -1,24 +1,133 @@
 import { useState, type FormEvent } from 'react'
 import { COVER } from '../data/cover'
-import { YEARS } from '../data/museum'
-import { MERCHANT, SYMBOL_SPRITES } from '../data/sprites'
+import { WING_LIST } from '../data/wings'
+import { SYMBOL_SPRITES } from '../data/sprites'
+import merchantMusee from '../assets/merchant/musee.png'
 import { formatTime } from '../leaderboard'
 import { NAME_MAX, useGame } from '../store'
+import { Carousel } from './Carousel'
 import { Icon } from './Icon'
 import { JaloSprite } from './Jalo'
 import { Pixel } from './Pixel'
 
 const BG = `${import.meta.env.BASE_URL}assets/views/musee/couloir-a.png`
 
+const MERCHANT_IMG = { musee: merchantMusee } // le marchand tel qu'il apparaît dans les échoppes
+
 const TRIAL_ICON = {
   murs: <Pixel rows={['GGGGGGGG', 'GgggGggG', 'GgGGgGgG', 'GggGgggG', 'GGgGgGGG', 'GgggGggG', 'GGGGGGGG']} size={34} />,
   portes: <Icon name="door" size={30} />,
-  marchand: <Pixel rows={MERCHANT} size={34} />,
+  marchand: <img className="trial-merchant" src={MERCHANT_IMG.musee} alt="" width={60} height={63} />,
   quiz: <JaloSprite sheet="colonelBloque" scale={0.6} />,
   casino: <Pixel rows={SYMBOL_SPRITES.jalapeno} size={34} />,
 } as const
 
-// Page de garde : ce qu'est le jeu, à quoi il sert, comment y jouer, quelles épreuves l'attendent.
+type Trial = { id: keyof typeof TRIAL_ICON; name: string; text: string }
+const trialItem = (t: Trial) => (
+  <li key={t.id} className="trial">
+    <span className="trial-icon">{TRIAL_ICON[t.id]}</span>
+    <span>
+      <strong>{t.name}</strong> {t.text}
+    </span>
+  </li>
+)
+
+// Pages du carrousel d'accueil : une idée par page, pour ne pas tout lire d'un coup.
+const COVER_SLIDES = [
+  {
+    key: 'jeu',
+    title: COVER.what.title,
+    node: (
+      <div className="cover-slide">
+        <h2 className="cover-h">{COVER.what.title}</h2>
+        {COVER.what.text.map((t) => (
+          <p key={t} className="cartel-text">
+            {t}
+          </p>
+        ))}
+        <ul className="cover-wings" aria-label="Les quatre ailes du musée">
+          {WING_LIST.map((w) => (
+            <li key={w.id} style={{ borderColor: w.accent }}>
+              <img src={`${import.meta.env.BASE_URL}assets/views/${w.id}/couloir-a.png`} alt="" width={190} height={107} />
+              <strong>{w.name}</strong>
+              <span>{w.range}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ),
+  },
+  {
+    key: 'objectif',
+    title: COVER.purpose.title,
+    node: (
+      <div className="cover-slide cover-with-guide">
+        <div>
+          <h2 className="cover-h">{COVER.purpose.title}</h2>
+          {COVER.purpose.text.map((t) => (
+            <p key={t} className="cartel-text">
+              {t}
+            </p>
+          ))}
+        </div>
+        <JaloSprite sheet="parle" scale={1.6} play />
+      </div>
+    ),
+  },
+  {
+    key: 'jouer',
+    title: COVER.how.title,
+    node: (
+      <div className="cover-slide">
+        <h2 className="cover-h">{COVER.how.title}</h2>
+        <ul className="cover-steps">
+          {COVER.how.steps.map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ul>
+        <p className="cover-keys" aria-label="Raccourcis clavier">
+          {COVER.how.keys.map(([k, label]) => (
+            <span key={k}>
+              <kbd>{k}</kbd> {label}
+            </span>
+          ))}
+        </p>
+      </div>
+    ),
+  },
+  {
+    key: 'epreuves-1',
+    title: `${COVER.trials.title} (1/2)`,
+    node: (
+      <div className="cover-slide">
+        <h2 className="cover-h">{COVER.trials.title} · 1/2</h2>
+        <ul className="trials">{COVER.trials.list.slice(0, 3).map(trialItem)}</ul>
+      </div>
+    ),
+  },
+  {
+    key: 'epreuves-2',
+    title: `${COVER.trials.title} (2/2)`,
+    node: (
+      <div className="cover-slide">
+        <h2 className="cover-h">{COVER.trials.title} · 2/2</h2>
+        <ul className="trials">
+          {COVER.trials.list.slice(3).map(trialItem)}
+          <li className="trial boss">
+            <span className="trial-icon">
+              <JaloSprite sheet="colonelBloque" scale={0.8} />
+            </span>
+            <span>
+              <strong>{COVER.trials.exit.name}</strong> {COVER.trials.exit.text}
+            </span>
+          </li>
+        </ul>
+      </div>
+    ),
+  },
+]
+
+// Accueil : ce qu'est le jeu, son objectif, comment y jouer et ses épreuves, page par page.
 export function CoverScreen() {
   const leave = useGame((s) => s.leaveCover)
   const openLeaderboard = useGame((s) => s.openLeaderboard)
@@ -33,60 +142,26 @@ export function CoverScreen() {
               {COVER.title}
             </h1>
           </div>
+          <div className="row cover-top">
+            <button type="button" className="btn ghost" onClick={() => openLeaderboard()}>
+              Classement
+            </button>
+            <button type="button" className="btn ghost" onClick={leave}>
+              Passer
+            </button>
+          </div>
         </header>
-
-        <div className="cover-grid">
-          <div className="cover-col">
-            <h2 className="cover-h">{COVER.what.title}</h2>
-            <p className="cartel-text">{COVER.what.text}</p>
-            <h2 className="cover-h">{COVER.purpose.title}</h2>
-            <p className="cartel-text">{COVER.purpose.text}</p>
-            <h2 className="cover-h">{COVER.how.title}</h2>
-            <ul className="cover-steps">
-              {COVER.how.steps.map((t) => (
-                <li key={t}>{t}</li>
-              ))}
-            </ul>
-            <p className="cover-keys" aria-label="Raccourcis clavier">
-              {COVER.how.keys.map(([k, label]) => (
-                <span key={k}>
-                  <kbd>{k}</kbd> {label}
-                </span>
-              ))}
-            </p>
-          </div>
-
-          <div className="cover-col">
-            <h2 className="cover-h">{COVER.trials.title}</h2>
-            <ul className="trials">
-              {COVER.trials.list.map((t) => (
-                <li key={t.id} className="trial">
-                  <span className="trial-icon">{TRIAL_ICON[t.id]}</span>
-                  <span>
-                    <strong>{t.name}</strong> {t.text}
-                  </span>
-                </li>
-              ))}
-              <li className="trial boss">
-                <span className="trial-icon">
-                  <JaloSprite sheet="colonelBloque" scale={0.8} />
-                </span>
-                <span>
-                  <strong>{COVER.trials.exit.name}</strong> {COVER.trials.exit.text}
-                </span>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <div className="row">
-          <button type="button" className="btn ghost" onClick={() => openLeaderboard()}>
-            Classement
-          </button>
-          <button type="button" className="btn" autoFocus onClick={leave}>
-            {COVER.start}
-          </button>
-        </div>
+        <Carousel
+          slides={COVER_SLIDES}
+          label="Présentation du jeu"
+          footer={(_, last) =>
+            last && (
+              <button type="button" className="btn cover-go" autoFocus onClick={leave}>
+                {COVER.start}
+              </button>
+            )
+          }
+        />
       </section>
     </div>
   )
@@ -108,10 +183,10 @@ export function StartScreen() {
   return (
     <div className="screen" style={{ backgroundImage: `url(${BG})` }}>
       <form className="cartel start" onSubmit={submit}>
-        <span className="tag">JALAPEÑO2SHELL · 2006 → 2046</span>
+        <span className="tag">{COVER.tag} · 2006 → 2046</span>
         <h1 className="cartel-title big">Musée de Jalapeville</h1>
         <p className="cartel-text">
-          De 2006 à 2046 : {YEARS} années d’innovation, un labyrinthe différent à chaque visite. Trouvez la sortie le plus vite possible et inscrivez votre temps au classement.
+          Quarante ans d’histoire, de 2006 à 2046, dans un labyrinthe différent à chaque visite. Traversez le musée le plus vite possible et inscrivez votre rang au classement.
         </p>
         <label className="field">
           <span>Votre nom</span>
@@ -136,7 +211,7 @@ export function StartScreen() {
         )}
         <div className="row">
           <button type="button" className="btn ghost" onClick={showCover}>
-            Règles
+            Présentation
           </button>
           <button type="button" className="btn ghost" onClick={() => openLeaderboard()}>
             Classement
@@ -162,7 +237,7 @@ export function EndScreen() {
       <div className="cartel start" role="dialog" aria-modal="true" aria-label="Fin de la visite">
         <span className="tag">SORTIE DU MUSÉE</span>
         <h1 className="cartel-title big">Bravo, {name} !</h1>
-        <p className="cartel-text">Vous avez traversé quarante ans d’innovation en :</p>
+        <p className="cartel-text">Vous avez traversé quarante ans d’histoire en :</p>
         <p className="final-time" aria-label={`Temps : ${formatTime(result.ms)}`}>
           {formatTime(result.ms)}
         </p>

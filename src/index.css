@@ -1,15 +1,30 @@
-/* Polices pixel-art (SIL OFL 1.1) : Pixelify Sans et Silkscreen, sous-ensemble latin */
+/* Polices (SIL OFL 1.1, sous-ensemble latin) :
+   - Chakra Petch : textes et chiffres, nette et lisible, au dessin « rétro-tech » ;
+   - Jersey 15 : étiquettes, titres courts et grands nombres, pixel-art mais aux chiffres sans ambiguïté
+     (l'ancienne Pixelify Sans dessinait le 5 comme un S : « S7 salles », « rang n°S »). */
 @font-face {
-  font-family: 'Pixelify Sans';
-  font-weight: 400 700;
-  font-display: swap;
-  src: url('/assets/fonts/pixelify-latin.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Silkscreen';
+  font-family: 'Chakra Petch';
   font-weight: 400;
   font-display: swap;
-  src: url('/assets/fonts/silkscreen-latin.woff2') format('woff2');
+  src: url('/assets/fonts/chakrapetch-latin-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Chakra Petch';
+  font-weight: 500 600;
+  font-display: swap;
+  src: url('/assets/fonts/chakrapetch-latin-600.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Chakra Petch';
+  font-weight: 700;
+  font-display: swap;
+  src: url('/assets/fonts/chakrapetch-latin-700.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Jersey 15';
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/jersey15-latin.woff2') format('woff2');
 }
 
 :root {
@@ -24,6 +39,8 @@
   --select: #6fd04a; /* vert jalapeño : couleur de sélection / survol */
   --select-light: #c8ff9a;
   --accent: #c0303a;
+  --font-text: 'Chakra Petch', 'Trebuchet MS', sans-serif;
+  --font-label: 'Jersey 15', 'Chakra Petch', sans-serif;
 }
 
 * {
@@ -41,10 +58,10 @@ body,
 body {
   background: var(--bg);
   overflow: hidden;
-  font-family: 'Pixelify Sans', monospace;
+  font-family: var(--font-text);
   color: var(--text);
-  /* les ligatures « fi » / « fl » de la police pixel s'affichent mal (« Aiche ») */
   font-variant-ligatures: none;
+  font-variant-numeric: lining-nums;
 }
 
 button {

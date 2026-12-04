@@ -1,11 +1,12 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import { Ambience, WingBanner } from './components/Ambience'
+import { Ambience, DogeWow, WingBanner } from './components/Ambience'
 import { Hud } from './components/Hud'
 import { Mascot } from './components/Mascot'
 import { useGameAudio } from './components/useGameAudio'
 import { Overlays } from './components/Overlays'
 import { Scene } from './components/Scene'
 import { CoverScreen, EndScreen, StartScreen } from './components/Screens'
+import { EGG_WORDS, KONAMI } from './data/eggs'
 import { STAGE } from './data/views'
 import { STYLES } from './data/wings'
 import { useMascot } from './mascot'
@@ -52,9 +53,24 @@ function useGameClock() {
   }, [running, tick])
 }
 
+// Easter eggs au clavier : code Konami et mots secrets (voir data/eggs.ts).
+function checkEggs(e: KeyboardEvent, buffer: string[]) {
+  const g = useGame.getState()
+  if (g.phase !== 'playing' || e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return
+  buffer.push(e.key.toLowerCase())
+  if (buffer.length > KONAMI.length) buffer.shift()
+  if (buffer.join(',').endsWith(KONAMI.join(','))) g.findEgg('konami')
+  const typed = buffer.filter((k) => k.length === 1).join('')
+  for (const { word, egg } of EGG_WORDS) if (typed.endsWith(word)) g.findEgg(egg)
+  // « Press F to Pay Respects » : dans une salle de 2014
+  if (e.key.toLowerCase() === 'f' && g.museum.views[g.current].year === 2014) g.findEgg('respects')
+}
+
 function useKeyboard() {
   useEffect(() => {
+    const buffer: string[] = []
     const onKey = (e: KeyboardEvent) => {
+      checkEggs(e, buffer)
       const g = useGame.getState()
       const m = useMascot.getState()
       if (e.key === 'Escape') {
@@ -123,6 +139,7 @@ export default function App() {
             <Ambience />
             <Hud />
             <WingBanner />
+            <DogeWow />
           </>
         )}
         {phase === 'finished' && <EndScreen />}

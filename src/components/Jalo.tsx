@@ -7,7 +7,7 @@ import colQuestionUrl from '../assets/mascot/colonel-question.png'
 import marcheUrl from '../assets/mascot/jalo-marche.png'
 import parleUrl from '../assets/mascot/jalo-parle.png'
 import portraitUrl from '../assets/mascot/jalo-portrait.png'
-import { LINES, NAME, NAME_LC, pick } from '../data/mascotLines'
+import { CROUPIER, LINES, NAME, NAME_LC, pick } from '../data/mascotLines'
 import { useMascot } from '../mascot'
 import { useGame } from '../store'
 import { describeRoom, giveHint, hintLabel, wingIntel } from './jaloHelp'
@@ -63,6 +63,15 @@ function TalkingPortrait({ text }: { text: string }) {
 
 const WALK_MS = 4200
 
+// Accueil : la Nuit de l'Info (début décembre) et les homonymes ont droit à une réplique de plus.
+function greetScript(player: string): string[] {
+  const lines: string[] = [...LINES.greet]
+  const now = new Date()
+  if (now.getMonth() === 11 && now.getDate() <= 10) lines.splice(2, 0, LINES.greetNight)
+  if (/^jal[oa]/i.test(player.trim())) lines.splice(1, 0, LINES.greetImpostor)
+  return lines
+}
+
 /**
  * Le général dans le décor (comme dans le prototype) :
  * - « greet » : dans le hall, il arrive du fond en marchant puis interpelle le visiteur ;
@@ -87,8 +96,12 @@ export function JaloStage({ host }: { host: 'greet' | 'desk' | 'croupier' }) {
     return () => window.clearTimeout(t)
   }, [arrived])
 
-  const script = () => (host === 'greet' ? [...LINES.greet] : [...pick(LINES.desk), wingIntel()])
-  const text = bubble?.text ?? (host === 'greet' ? LINES.greetBark : host === 'desk' ? LINES.deskBark : 'Une partie, soldat ?')
+  const theme = useGame((s) => s.museum.views[s.current].theme)
+  const name = useGame((s) => s.playerName)
+  const script = () => (host === 'greet' ? greetScript(name) : [...pick(LINES.desk[theme]), wingIntel()])
+  const bark = host === 'greet' ? LINES.greetBark : host === 'desk' ? LINES.deskBark[theme] : CROUPIER.bark[theme]
+  // à sa table, Jalo ne relaie que ce qui concerne la partie (ou ce qu'il dit en croupier), dans le même ton
+  const text = bubble?.text ?? bark
 
   if (host === 'croupier') {
     // le bas du corps est caché par la table : on ne montre que ce qui dépasse

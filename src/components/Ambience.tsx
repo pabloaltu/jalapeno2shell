@@ -1,4 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { DOGE_WORDS } from '../data/eggs'
+import { onGameEvent } from '../events'
 import { STAGE } from '../data/views'
 import { STYLES } from '../data/wings'
 import { useGame } from '../store'
@@ -70,6 +72,35 @@ export function WingBanner() {
       </span>
       <span className="wing-name">{st.name}</span>
       <span className="wing-tone">{st.tone}</span>
+    </div>
+  )
+}
+
+// Easter egg « doge » : le musée se met à parler comme un shiba inu pendant quelques secondes.
+export function DogeWow() {
+  const [words, setWords] = useState<{ text: string; x: number; y: number; color: string; r: number }[]>([])
+  useEffect(() => {
+    let t = 0
+    const off = onGameEvent((e) => {
+      if (e.type !== 'egg' || e.id !== 'doge') return
+      const colors = ['#ff5fd2', '#6fd04a', '#ecc858', '#3ec7c7', '#ff8a3c', '#b36bff']
+      setWords(DOGE_WORDS.map((text, i) => ({ text, x: 120 + Math.random() * 980, y: 110 + Math.random() * 440, color: colors[i % colors.length], r: Math.random() * 16 - 8 })))
+      window.clearTimeout(t)
+      t = window.setTimeout(() => setWords([]), 5000)
+    })
+    return () => {
+      off()
+      window.clearTimeout(t)
+    }
+  }, [])
+  if (words.length === 0) return null
+  return (
+    <div className="doge" aria-hidden="true">
+      {words.map((w, i) => (
+        <span key={i} style={{ left: w.x, top: w.y, color: w.color, transform: `rotate(${w.r}deg)`, animationDelay: `${i * 0.15}s` }}>
+          {w.text}
+        </span>
+      ))}
     </div>
   )
 }

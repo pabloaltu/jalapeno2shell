@@ -32,11 +32,12 @@ export const SLOTS = {
     forward: { rect: { x: 591, y: 268, w: 98, h: 128 }, icon: 'forward' },
     art: { rect: { x: 418, y: 352, w: 76, h: 110 }, icon: 'eye' },
   },
-  // salon de jeu : passage sur le bord droit, tableau sur le bord gauche
+  // salon de jeu : passage sur le bord droit, tableau accroché au mur gauche
   salon: {
     // le passage est sur le bord : zone élargie pour rester atteignable malgré le zoom de la caméra
     side: { rect: { x: 1090, y: 60, w: 190, h: 560 }, icon: 'right' },
-    art: { rect: { x: 0, y: 96, w: 130, h: 400 }, icon: 'eye' },
+    // le tableau du décor est coupé par le bord de l'image : un tableau est dessiné ici (SalonPainting, Scene.tsx)
+    art: { rect: { x: 172, y: 150, w: 118, h: 210 }, icon: 'eye' },
   },
   // table de blackjack : porte de sortie au fond à droite, tableau à gauche
   blackjack: {

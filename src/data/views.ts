@@ -2,6 +2,7 @@
 // cliquables (hotspots) exprimées en pixels dans ce repère. Les salles sont générées
 // aléatoirement dans museum.ts à partir de gabarits (templates.ts).
 import type { EventChapter } from './events.ts'
+import type { PopItem } from './popculture.ts'
 
 export type ViewId = string
 export type WingId = 'ruines' | 'musee' | 'moderne' | 'futur' // chaque aile a son thème de décors
@@ -10,7 +11,7 @@ export type StyleId = WingId | 'passage' // « passage » = entrée et sas entre
 export type TemplateId = 'couloir' | 'porte' | 'carrefour' | 'impasse' | 'salle' | 'salon' | 'echoppe' | 'blackjack' | 'quiz'
 export type IconName = 'forward' | 'left' | 'right' | 'back' | 'door' | 'eye'
 
-export type ArticleKind = 'info' | 'placeholder' | 'reel' | 'anticipation' | 'prospective' | 'fiction'
+export type ArticleKind = 'info' | 'placeholder' | 'reel' | 'anticipation' | 'prospective' | 'fiction' | 'culture' | 'culture-fiction'
 
 export interface Article {
   year: number
@@ -19,6 +20,7 @@ export interface Article {
   text: string
   kind: ArticleKind
   chapters?: EventChapter[] // articles complets de l'année, une image par paragraphe (voir events.ts)
+  items?: PopItem[] // culture pop, mèmes et fun facts (annexes, années sans article : voir popculture.ts)
 }
 
 export interface Rect {
