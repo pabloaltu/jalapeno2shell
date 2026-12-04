@@ -245,6 +245,8 @@ const TYPES: Record<string, string> = {
   '.woff2': 'font/woff2',
   '.json': 'application/json',
   '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json',
+  '.mp3': 'audio/mpeg', // musique de fond (public/assets/audio)
 }
 function serveStatic(res: ServerResponse, url: URL) {
   if (!existsSync(DIST)) return send(res, 404, { error: 'Jeu non compilé : lancez npm run build' })
