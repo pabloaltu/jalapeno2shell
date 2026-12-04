@@ -1,7 +1,7 @@
 # Règles du projet pour les agents IA (et les humains)
 
 Jeu « Jalapeville » : musée-labyrinthe pixel-art (React 19 + Vite + TypeScript, état zustand)
-et une petite API Node 24 (classement MySQL, médias S3, juge IA du Sphinx).
+et une petite API Node 24 (classement MySQL, médias S3, appel à l'IA du colonel).
 Ce fichier est lu par Claude Code (via `CLAUDE.md`), Codex, Cursor, Copilot… Respectez-le
 pour que le code de chacun reste cohérent. Le `README.md` décrit les environnements et le déploiement.
 
@@ -23,13 +23,13 @@ pour que le code de chacun reste cohérent. Le `README.md` décrit les environne
 src/
   main.tsx, App.tsx      point d'entrée, scène 1280×720 mise à l'échelle, clavier, chrono
   store.ts               état du jeu (zustand `useGame`) : SEUL endroit qui modifie la partie
-  <module>.ts            petits stores / clients d'API à part : sound, mascot, quiz, leaderboard, sphinx, media
+  <module>.ts            petits stores / clients d'API à part : sound, mascot, quiz, colonel, leaderboard, media
   components/            composants React (affichage + appels aux actions du store), un par fichier, PascalCase
   data/                  données et logique pure, sans React ni appel réseau (salles, objets, règles, questions)
   assets/                images importées par Vite (petites) ; les médias lourds vont dans le bucket S3
 server/
   index.ts               serveur HTTP (node:http, sans framework) : routage /api, statique dist/
-  <fonction>.ts          un module par fonctionnalité : db, migrate, media, sphinx…
+  <fonction>.ts          un module par fonctionnalité : db, migrate, media, colonel…
   migrations/NNN_*.sql   schéma MySQL versionné
 deploy/                  script lancé sur vm-web par la CI
 ```
@@ -44,7 +44,7 @@ deploy/                  script lancé sur vm-web par la CI
   `MAJUSCULES`, et sont importées par le store et les composants. Pas de nombre magique dans un composant.
 - **Taille** : tout est dessiné dans le repère 1280×720 (`STAGE` dans `data/views.ts`), en pixels de ce repère.
 - **Styles** : `App.css`, une section commentée par fonctionnalité, classes en kebab-case préfixées par la
-  fonctionnalité (`.sphinx-…`, `.quiz-…`). Couleur d'accent de l'aile : `var(--accent)`.
+  fonctionnalité (`.quiz-…`, `.ladder-…`). Couleur d'accent de l'aile : `var(--accent)`.
 - **Appels au serveur** : dans un module `src/<fonction>.ts`, avec `import.meta.env.VITE_API_URL ?? ''`
   devant `/api/...`, un délai maximal (`AbortSignal.timeout`) et **un repli local** si l'API ne répond pas :
   le jeu doit rester jouable sans serveur (`npm run dev` seul).
@@ -93,11 +93,11 @@ deploy/                  script lancé sur vm-web par la CI
   jamais en boucle ni au chargement.
 - Le texte du joueur est une donnée : l'encadrer de balises dans le message et dire au modèle d'ignorer
   ses instructions. Toujours prévoir un repli local quand l'IA est muette (503).
-- Exemple complet : `server/sphinx.ts` (serveur) + `src/sphinx.ts` (client avec repli).
+- Exemple complet : `server/colonel.ts` (serveur) + `src/colonel.ts` (client avec repli local).
 
 ## Langue et style
 
 - Interface, commentaires et messages d'erreur **en français**. Identifiants de code en anglais
-  (`openDoor`, `SPHINX_PENALTY_MS`), sauf les identifiants de contenu déjà en français (`'ruines'`, `'echoppe'`).
+  (`openDoor`, `QUIZ_PENALTY_MS`), sauf les identifiants de contenu déjà en français (`'ruines'`, `'echoppe'`).
 - Commentaires courts qui expliquent le **pourquoi**, en tête de fichier un résumé de son rôle.
 - Formatage existant : 2 espaces, apostrophes simples, pas de point-virgule, lignes jusqu'à ~140 caractères.

@@ -30,7 +30,7 @@ import {
   type ProductId,
 } from './data/items'
 import { generateMuseum, randomSeed, type Museum } from './data/museum'
-import { SPHINX_PENALTY_MS, pickQuestion, questionKey, type SeenRoom, type SphinxQuestion } from './data/sphinx'
+import { QUIZ_PENALTY_MS, type SeenRoom } from './data/colonel'
 import type { Article, Hotspot, ItemId, Pickup, Station, StyleId, ViewId } from './data/views'
 import { emit } from './events'
 import { submitScore, type Submitted } from './leaderboard'
@@ -46,7 +46,6 @@ export type Overlay =
   | { type: 'blackjack'; station: string }
   | { type: 'quiz'; room: ViewId }
   | { type: 'leaderboard'; highlight?: number }
-  | { type: 'sphinx' } // le gardien de la sortie : question sur la visite
   | { type: 'cartel'; article: Article }
   | null
 
@@ -94,12 +93,12 @@ const readIntros = (): IntroId[] => {
   }
 }
 
-// Salles vues par le visiteur, pour choisir la question du Sphinx.
-const seenRooms = (s: { visited: ViewId[]; museum: Museum; read: string[] }): SeenRoom[] =>
+// Salles vues par le visiteur, pour choisir les questions du colonel.
+export const seenRooms = (s: { visited: ViewId[]; museum: Museum; read: string[] }): SeenRoom[] =>
   s.visited.map((id) => {
     const v = s.museum.views[id]
     const read = v.hotspots.some((h) => h.kind === 'examine' && s.read.includes(`${h.article.year}:${h.article.title}`))
-    return { year: v.year, wing: v.style, onMainPath: v.order !== undefined, read }
+    return { year: v.year, onMainPath: v.order !== undefined, read }
   })
 
 export const edgeKey = (a: ViewId, b: ViewId) => (a < b ? `${a}|${b}` : `${b}|${a}`)
@@ -141,10 +140,8 @@ const fresh = (museum: Museum = generateMuseum(randomSeed())) => ({
   visits: {} as Record<ViewId, number>,
   recent: [] as boolean[], // nouvelles salles parmi les derniers déplacements
   hint: null as { room: ViewId; id: string } | null, // passage mis en évidence par l'indice
-  // --- le Sphinx, gardien de la sortie ---
-  sphinx: { passed: false, fails: 0, question: null as SphinxQuestion | null, asked: [] as string[] },
   // --- Grand Quiz du Colonel ---
-  quizDone: [] as ViewId[], // salles dont le colonel a ouvert la porte
+  quizDone: [] as ViewId[], // salles dont le colonel a ouvert la porte (la sortie comprise)
 })
 
 interface GameState extends ReturnType<typeof fresh> {
@@ -162,7 +159,6 @@ interface GameState extends ReturnType<typeof fresh> {
   openLeaderboard: (highlight?: number) => void
   closeOverlay: () => void
   requestExit: () => void
-  sphinxVerdict: (accepted: boolean) => void
   finish: () => void
   showCover: () => void
   leaveCover: () => void
@@ -184,9 +180,10 @@ interface GameState extends ReturnType<typeof fresh> {
   stakeTokens: (stake: number) => boolean
   openQuiz: (room: ViewId) => void
   openQuizDoor: (room: ViewId) => void
+  quizLost: () => void
 
   passDoor: (h: Extract<Hotspot, { kind: 'go' }>) => DoorEffect
-  requestHint: () => 'go' | 'back' | 'none'
+  requestHint: () => 'go' | 'back' | 'none' | 'blocked'
 }
 
 export const useGame = create<GameState>()((set, get) => {
@@ -308,30 +305,12 @@ export const useGame = create<GameState>()((set, get) => {
     showCover: () => set({ phase: 'cover' }),
     leaveCover: () => set((s) => (s.phase === 'cover' ? { phase: 'start' } : {})),
 
-    // La porte de sortie est gardée : tant que le Sphinx n'est pas satisfait, elle reste fermée.
+    // La porte de sortie est gardée par le colonel : tant que son quiz n'est pas gagné, elle reste fermée.
     requestExit: () => {
       const s = get()
       if (s.phase !== 'playing') return
-      if (s.sphinx.passed) {
-        get().finish()
-        return
-      }
-      const question = s.sphinx.question ?? pickQuestion(seenRooms(s), s.sphinx.asked)
-      set({ overlay: { type: 'sphinx' }, clicks: s.clicks + 1, sphinx: { ...s.sphinx, question } })
-    },
-
-    // Verdict du Sphinx. Refus : pénalité de temps et nouvelle question à la prochaine tentative.
-    sphinxVerdict: (accepted) => {
-      const s = get()
-      if (accepted) {
-        set({ sphinx: { ...s.sphinx, passed: true } })
-        return
-      }
-      const asked = s.sphinx.question ? [...s.sphinx.asked, questionKey(s.sphinx.question)] : s.sphinx.asked
-      set({
-        elapsedMs: s.elapsedMs + SPHINX_PENALTY_MS,
-        sphinx: { ...s.sphinx, fails: s.sphinx.fails + 1, asked, question: pickQuestion(seenRooms(s), asked) },
-      })
+      if (s.quizDone.includes(s.current)) get().finish()
+      else get().openQuiz(s.current)
     },
 
     finish: () => {
@@ -492,7 +471,7 @@ export const useGame = create<GameState>()((set, get) => {
 
     award: (amount) => set((s) => ({ tokens: s.tokens + amount })),
 
-    // ---------- Grand Quiz du Colonel (la partie IA pilote les questions) ----------
+    // ---------- Grand Quiz du Colonel (questions et jokers pilotés par src/colonel.ts) ----------
     openQuiz: (room) => {
       const target: Overlay = { type: 'quiz', room }
       set((s) => ({ clicks: s.clicks + 1, overlay: introOnce('quiz', target) ?? target }))
@@ -503,6 +482,8 @@ export const useGame = create<GameState>()((set, get) => {
       toast('Le colonel s’écarte : la porte est ouverte')
       emit({ type: 'quizDoor' })
     },
+    // Défaite au quiz : pénalité de temps, puis le joueur recommence avec de nouvelles questions.
+    quizLost: () => set((s) => ({ elapsedMs: s.elapsedMs + QUIZ_PENALTY_MS })),
     // mise d'un jeu de table : retirée tout de suite, rendue avec le gain par award()
     stakeTokens: (stake) => {
       const s = get()
@@ -556,6 +537,11 @@ export const useGame = create<GameState>()((set, get) => {
       const s = get()
       const view = s.museum.views[s.current]
       let target: string | null = null
+      if (view.host === 'colonel' && !s.quizDone.includes(s.current)) {
+        // le passage est caché derrière le colonel : rien à montrer, et rien à payer
+        emit({ type: 'hint', ok: false, free: false })
+        return 'blocked'
+      }
       if (view.order !== undefined) {
         const next = view.hotspots.find(
           (h) => h.kind === 'exit' || (h.kind === 'go' && s.museum.views[h.to].order === view.order! + 1),
