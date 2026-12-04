@@ -320,10 +320,10 @@ function IntroDialog({ id }: { id: IntroId }) {
 }
 
 const MERCHANTS: Record<StyleId, string> = {
-  archives: 'Gaspard, brocanteur des années 2000',
-  present: 'Inès, revendeuse de gadgets',
-  horizon: 'Unité K-7, distributeur ambulant',
-  speculatif: 'Oracle Pimentée, marchande de futurs',
+  ruines: 'Gaspard, pilleur de vestiges',
+  musee: 'Inès, revendeuse de gadgets',
+  moderne: 'Unité K-7, distributeur ambulant',
+  futur: 'Oracle Pimentée, marchande de futurs',
   passage: 'Colporteur du sas',
 }
 

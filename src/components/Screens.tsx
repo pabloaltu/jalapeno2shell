@@ -3,7 +3,7 @@ import { YEARS } from '../data/museum'
 import { formatTime } from '../leaderboard'
 import { NAME_MAX, useGame } from '../store'
 
-const BG = `${import.meta.env.BASE_URL}assets/views/couloir.png`
+const BG = `${import.meta.env.BASE_URL}assets/views/musee/couloir-a.png`
 
 export function StartScreen() {
   const savedName = useGame((s) => s.playerName)
