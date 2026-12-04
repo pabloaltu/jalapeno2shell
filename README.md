@@ -1,4 +1,4 @@
-Bienvenue au musée de l'innovation de Jalapville.
+Bienvenue au musée de Jalapeville.
 
 ## Environnements
 
@@ -35,3 +35,17 @@ Le schéma est versionné dans `server/migrations/`. Pour le modifier :
 
 Ne jamais modifier un fichier déjà appliqué. `npm run migrate -- --status` liste
 les migrations appliquées et en attente.
+
+## Médias (bucket S3 `jalapeville-media`)
+
+Les images, sons et vidéos lourds vont dans le bucket S3 d'esiea.cloud (privé), rangés par
+environnement : `prod/…` et `preprod/…`. Le serveur les sert sur `/api/media/<chemin>` ;
+dans le front, utiliser `mediaUrl('salles/2012/robot.webp')` (`src/media.ts`).
+
+Ajouter des fichiers :
+
+- console esiea.cloud › Object storage › **Browse** (glisser-déposer) ;
+- ou `rclone copy ./images esiea:jalapeville-media/preprod/images --progress`
+  (même chose avec `prod/` pour la prod).
+
+Formats servis : png, jpg, gif, webp, avif, svg, ico, mp3, ogg, wav, m4a, mp4, webm, woff2.

@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { DOOR_CYCLE_MS, DOOR_INFO, doorEffect, doorRemaining } from '../data/doors'
-import { ITEMS } from '../data/items'
-import type { Hotspot, IconName } from '../data/views'
+import { ITEMS, OIL_DIM } from '../data/items'
+import type { Hotspot, IconName, ItemId } from '../data/views'
 import { STAGE } from '../data/views'
 import { STYLES } from '../data/wings'
 import { useGame } from '../store'
 import { Icon } from './Icon'
 import { ItemIcon } from './ItemIcon'
-import { Pixel } from './Pixel'
-import { ARCADE } from '../data/sprites'
 import { useMascot } from '../mascot'
 import { JaloStage } from './Jalo'
 import { Walls } from './Walls'
@@ -24,7 +22,7 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
 const swapText = (s: string) => s.replace(/droite|gauche/, (m) => (m === 'droite' ? 'gauche' : 'droite'))
 const swapIcon = (i: IconName): IconName => (i === 'left' ? 'right' : i === 'right' ? 'left' : i)
 
-const STATION_LABEL = { merchant: 'Parler au marchand', slot: 'Jouer à la machine à sous', arcade: "Jouer à la borne d'arcade" }
+const STATION_LABEL = { merchant: 'Parler au marchand', slot: 'Jouer à la machine à sous', blackjack: 'Jouer au blackjack' }
 
 // Porte du temps : son effet change au rythme du chronomètre ; le badge l'annonce.
 function DoorHot({ h, mirrored, hinted, onGo }: { h: Extract<Hotspot, { kind: 'go' }>; mirrored: boolean; hinted: boolean; onGo: () => void }) {
@@ -61,6 +59,16 @@ interface Fx {
   y: number
   kind: string
   color: string
+  width: number
+  pellets: { x: number; y: number }[] // points d'impact (plusieurs pour le fusil à pompe)
+}
+
+// Signature visuelle de chaque arme.
+const WEAPON_FX: Partial<Record<ItemId, { color: string; width: number; pellets: number; spread: number }>> = {
+  pompe: { color: '#ffb347', width: 3, pellets: 7, spread: 38 },
+  laser: { color: '#6fd04a', width: 6, pellets: 1, spread: 0 },
+  plasma: { color: '#b36bff', width: 12, pellets: 1, spread: 0 },
+  piment: { color: '#e0402a', width: 9, pellets: 1, spread: 0 },
 }
 
 export function Scene() {
@@ -81,7 +89,6 @@ export function Scene() {
   const setOnStage = useMascot((s) => s.setOnStage)
   const passDoor = useGame((s) => s.passDoor)
   const mirrored = useGame((s) => s.mirror > 0)
-  const arcadePlayed = useGame((s) => s.arcadePlayed)
   const hint = useGame((s) => (s.hint?.room === s.current ? s.hint.id : null))
   const layer = useRef<HTMLDivElement>(null)
   const cross = useRef<HTMLDivElement>(null)
@@ -91,6 +98,8 @@ export function Scene() {
   const pointer = useRef({ x: STAGE.width / 2, y: STAGE.height / 2 }) // dernière position du curseur
   const [fx, setFx] = useState<Fx[]>([])
   const style = STYLES[view.style]
+  // la lanterne s'épuise : la salle s'assombrit sous OIL_DIM %
+  const darkness = useGame((s) => (s.oil >= OIL_DIM ? 0 : ((OIL_DIM - s.oil) / OIL_DIM) * 0.85))
 
   // le général Jalo est-il dans le décor de cette salle ? (le coin de l'écran se vide alors)
   useEffect(() => {
@@ -160,9 +169,12 @@ export function Scene() {
     }
     const outcome = shoot(wallEl?.dataset.wall)
     if (outcome === 'empty') return
-    const color = equipped === 'plasma' ? '#b36bff' : '#6fd04a'
+    const style = (equipped && WEAPON_FX[equipped]) || WEAPON_FX.laser!
+    const pellets = Array.from({ length: style.pellets }, (_, i) =>
+      i === 0 ? { x, y } : { x: x + (Math.random() - 0.5) * 2 * style.spread, y: y + (Math.random() - 0.5) * 2 * style.spread },
+    )
     const id = Date.now() + Math.random()
-    setFx((list) => [...list, { id, x, y, kind: outcome, color }])
+    setFx((list) => [...list, { id, x, y, kind: outcome, color: style.color, width: style.width, pellets }])
     window.setTimeout(() => setFx((list) => list.filter((f) => f.id !== id)), 400)
     gun.current?.classList.remove('recoil')
     void gun.current?.offsetWidth
@@ -207,7 +219,7 @@ export function Scene() {
           {view.overlay && <img className="scene-img bob" src={view.overlay} style={{ filter: style.filter }} alt="" width={STAGE.width} height={STAGE.height} draggable={false} />}
           <Walls walls={view.walls} />
           {view.stations.map((st) => {
-            const label = st.kind === 'arcade' && arcadePlayed.includes(st.id) ? "Borne d'arcade (partie jouée)" : STATION_LABEL[st.kind]
+            const label = STATION_LABEL[st.kind]
             const open = (e: MouseEvent) => {
               e.stopPropagation() // pas de tir sur les personnages ni les machines
               openStation(st.id, st.kind)
@@ -221,7 +233,6 @@ export function Scene() {
                   style={{ left: st.rect.x, top: st.rect.y, width: st.rect.w, height: st.rect.h }}
                   onClick={open}
                 >
-                  {!st.baked && st.kind === 'arcade' && <Pixel rows={ARCADE} size={st.rect.h} />}
                   <span className="lbl">{label}</span>
                 </button>
                 {st.extra && (
@@ -280,13 +291,18 @@ export function Scene() {
         </div>
       </div>
 
+      {darkness > 0 && <div className="darkness" style={{ opacity: darkness }} aria-hidden="true" />}
       {aiming && equipped && (
         <>
           <svg className="fx" width={STAGE.width} height={STAGE.height} aria-hidden="true">
             {fx.map((f) => (
               <g key={f.id}>
-                <line x1={MUZZLE.x} y1={MUZZLE.y} x2={f.x} y2={f.y} stroke={f.color} strokeWidth="6" className="beam" />
-                <line x1={MUZZLE.x} y1={MUZZLE.y} x2={f.x} y2={f.y} stroke="#fff" strokeWidth="2" className="beam" />
+                {f.pellets.map((p, i) => (
+                  <g key={i}>
+                    <line x1={MUZZLE.x} y1={MUZZLE.y} x2={p.x} y2={p.y} stroke={f.color} strokeWidth={f.width} className="beam" />
+                    <line x1={MUZZLE.x} y1={MUZZLE.y} x2={p.x} y2={p.y} stroke="#fff" strokeWidth={Math.max(1, f.width / 3)} className="beam" />
+                  </g>
+                ))}
                 <g className={`impact impact-${f.kind}`} transform={`translate(${f.x} ${f.y})`}>
                   {[0, 1, 2, 3, 4, 5].map((k) => (
                     <rect key={k} x={-3} y={-3} width={6} height={6} fill={f.kind === 'decoy' ? '#d6c8b4' : f.color} style={{ ['--a' as string]: `${k * 60}deg` }} />

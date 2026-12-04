@@ -4,33 +4,55 @@ export interface ItemInfo {
   id: ItemId
   name: string
   desc: string
-  kind: 'weapon' | 'consumable'
+  kind: 'weapon' | 'consumable' | 'ammo'
   damage?: number // dégâts par tir (armes)
-  cost?: number // énergie consommée par tir (armes)
+  cost?: number // munitions par tir (armes)
+  wing?: number // rang de l'aile où l'arme se trouve (0 = première)
 }
 
+// Une arme par aile, de plus en plus puissante : on la trouve au début de son aile.
 export const ITEMS: Record<ItemId, ItemInfo> = {
+  pompe: {
+    id: 'pompe',
+    name: 'Fusil à pompe',
+    desc: 'Une gerbe de plombs : 2 dégâts, 1 munition par tir. Un mur fissuré cède en 3 tirs.',
+    kind: 'weapon',
+    damage: 2,
+    cost: 1,
+    wing: 0,
+  },
   laser: {
     id: 'laser',
-    name: 'Pistolet laser',
-    desc: 'Tir précis. 1 énergie par tir, 1 dégât. Un mur fissuré cède en 3 tirs.',
+    name: 'Fusil laser',
+    desc: 'Un rayon précis : 3 dégâts, 1 munition par tir. Un mur fissuré cède en 2 tirs.',
     kind: 'weapon',
-    damage: 1,
+    damage: 3,
     cost: 1,
+    wing: 1,
   },
   plasma: {
     id: 'plasma',
     name: 'Canon à plasma',
-    desc: 'Lourd mais dévastateur. 3 énergie par tir, 3 dégâts : un mur fissuré cède en un tir.',
+    desc: 'Lourd mais dévastateur : 6 dégâts, 2 munitions par tir. Un mur fissuré cède en un tir.',
     kind: 'weapon',
-    damage: 3,
-    cost: 3,
+    damage: 6,
+    cost: 2,
+    wing: 2,
+  },
+  piment: {
+    id: 'piment',
+    name: 'Lance-piments',
+    desc: 'Bricolé dans les ruines, il projette des jalapeños explosifs : 6 dégâts, 1 munition. Un mur cède en un tir.',
+    kind: 'weapon',
+    damage: 6,
+    cost: 1,
+    wing: 3,
   },
   energie: {
     id: 'energie',
-    name: "Cellule d'énergie",
-    desc: "Recharge vos armes de 8 points d'énergie.",
-    kind: 'consumable',
+    name: 'Recharge de munitions',
+    desc: 'Chargée aussitôt dans l’arme : +8 munitions.',
+    kind: 'ammo',
   },
   huile: {
     id: 'huile',
@@ -40,10 +62,16 @@ export const ITEMS: Record<ItemId, ItemInfo> = {
   },
 }
 
-export const ENERGY_CELL = 8
-export const ENERGY_START_WITH_LASER = 10
+/** Les armes, dans l'ordre des ailes. */
+export const WEAPONS = (Object.values(ITEMS) as ItemInfo[]).filter((i) => i.kind === 'weapon').sort((a, b) => a.wing! - b.wing!)
+
+export const AMMO_PICKUP = 8 // recharge ramassée ou achetée
+export const AMMO_FIRST_WEAPON = 10 // munitions fournies avec la première arme
+export const AMMO_NEW_WEAPON = 6 // … et avec chacune des suivantes
 export const OIL_FLASK = 25
-export const WALL_HP = 3
+export const OIL_COST = 4 // huile consommée à chaque nouvelle salle découverte
+export const OIL_DIM = 30 // en dessous, la salle s'assombrit
+export const WALL_HP = 6
 export const DECOY_PENALTY_MS = 2000
 
 // ---------- Économie : jetons (jamais d'argent réel) ----------
@@ -53,11 +81,8 @@ export const TOKENS_WING = 10 // arrivée dans une nouvelle aile
 export const TOKENS_SHORTCUT = 5 // passage dérobé ouvert
 export const HOURGLASS_MS = 10000
 export const HINT_COST = 2 // indice de la mascotte (gratuit si l'on n'a plus assez de jetons)
-export const TOKENS_BRICK = 1 // casse-briques : par brique cassée
-export const ARCADE_CLEAR_TOKENS = 20 // mur du temps entièrement abattu
-export const ARCADE_CLEAR_MS = 15000 // … et 15 s retirées au chronomètre
 
-export type ProductId = 'energie' | 'huile' | 'plasma' | 'sablier'
+export type ProductId = 'munitions' | 'huile' | 'sablier'
 
 export interface Product {
   id: ProductId
@@ -69,9 +94,8 @@ export interface Product {
 }
 
 export const PRODUCTS: Product[] = [
-  { id: 'energie', name: "Cellule d'énergie", desc: "+8 énergie, à utiliser depuis l'inventaire.", price: 6, stock: 3, item: 'energie' },
+  { id: 'munitions', name: 'Recharge de munitions', desc: '+8 munitions, chargées aussitôt dans l’arme.', price: 6, stock: 3 },
   { id: 'huile', name: "Fiole d'huile", desc: 'Remplit la lanterne de 25 %.', price: 5, stock: 2, item: 'huile' },
-  { id: 'plasma', name: 'Canon à plasma', desc: 'Abat un mur fissuré en un seul tir.', price: 35, stock: 1, item: 'plasma' },
   { id: 'sablier', name: 'Sablier inversé', desc: 'Retire 10 secondes au chronomètre, immédiatement.', price: 20, stock: 1 },
 ]
 
@@ -83,19 +107,19 @@ export const INTROS = {
   },
   marchand: {
     title: 'Les marchands du temps',
-    text: 'Échangez vos jetons contre de l’énergie, de l’huile ou des secondes. On gagne des jetons en lisant les fiches, en changeant d’aile et en ouvrant des passages dérobés.',
+    text: 'Échangez vos jetons contre des munitions, de l’huile ou des secondes. On gagne des jetons en lisant les fiches, en changeant d’aile et en ouvrant des passages dérobés.',
   },
   portes: {
     title: 'Les portes du temps',
     text: 'Certaines portes changent d’effet toutes les 3 secondes : calme, miroir, téléportation ou saut temporel. Le badge au-dessus indique l’effet actuel : choisissez votre moment pour passer.',
   },
-  arcade: {
-    title: 'Casse-site : la borne d’arcade',
-    text: 'Le musée est en travaux : cassez le mur du temps, une brique par année, avec le bouton « Faire demi-tour » comme raquette. Souris ou flèches, Espace pour lancer. Une seule partie, le temps est suspendu.',
-  },
   casino: {
     title: 'La machine à sous du temps',
     text: 'Misez des jetons, jamais d’argent réel. Les chances de chaque combinaison sont affichées : à long terme, la maison gagne toujours un peu. À vous de décider si le risque vaut le coup.',
+  },
+  blackjack: {
+    title: 'La table du général',
+    text: 'Le général Jalo tient la banque. Approchez-vous de 21 sans le dépasser : Carte pour tirer, Rester pour s’arrêter. Les règles sont affichées, et le croupier peut même vous conseiller. Jetons seulement, jamais d’argent réel.',
   },
 } as const
 export type IntroId = keyof typeof INTROS
