@@ -8,7 +8,7 @@ import { useGame } from '../store'
 
 // « Casse-site » (défi Capgemini) : un casse-briques détourné. Le mur à casser est la frise
 // du musée (une brique par année, 2006 → 2046), la raquette est le bouton « Faire demi-tour »
-// du site et la balle est un jeton. Le futur (aile Spéculatif) résiste : deux coups par brique.
+// du site et la balle est un jeton. Le futur (aile Futur) résiste : deux coups par brique.
 
 const W = 960
 const H = 600
@@ -75,7 +75,7 @@ function buildBricks(): Brick[] {
         x: LEFT + offset + i * (BW + GAP),
         y: TOP + row * (BH + GAP),
         year,
-        hp: wing.id === 'speculatif' ? 2 : 1,
+        hp: wing.id === 'futur' ? 2 : 1,
         color: wing.accent,
         power,
       })

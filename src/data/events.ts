@@ -1,6 +1,6 @@
 // Événements issus de « idée d'event dans les pièces.txt ». Textes PROVISOIRES :
 // à remplacer par les vrais articles. Années réassignables librement.
-// Les ailes Archives et Présent n'ont pas encore de contenu (fiches provisoires).
+// Les ailes Ruines et Musée n'ont pas encore de contenu (fiches provisoires).
 
 export interface EventEntry {
   short: string // titre court (plaque de la salle)
@@ -9,7 +9,7 @@ export interface EventEntry {
 }
 
 export const EVENTS: Record<number, EventEntry> = {
-  // --- Horizon (2027–2036) ---
+  // --- Moderne (2027–2036) ---
   2028: {
     short: 'Casque VR nouvelle génération',
     title: 'Sony dévoile un casque virtuel nouvelle génération',
@@ -35,7 +35,7 @@ export const EVENTS: Record<number, EventEntry> = {
     title: 'Conduire est interdit aux humains en Europe',
     text: 'Par sécurité, partout en Europe, sauf pour le loisir sur circuit. Texte provisoire.',
   },
-  // --- Spéculatif (2037–2046) ---
+  // --- Futur (2037–2046) ---
   2038: {
     short: 'Humain sans vieillissement',
     title: 'Le premier humain génétiquement modifié sans limite de régénération',

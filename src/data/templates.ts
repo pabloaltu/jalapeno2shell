@@ -1,4 +1,4 @@
-import type { IconName, Rect, TemplateId } from './views'
+import type { IconName, Rect, TemplateId, WingId } from './views'
 
 export type Rel = 'F' | 'R' | 'L' // devant, droite, gauche (relatif à l'orientation)
 
@@ -44,6 +44,20 @@ export const SLOTS = {
     art: { rect: { x: 412, y: 328, w: 126, h: 52 }, icon: 'eye' },
   },
 } as const satisfies Record<TemplateId, Record<string, Slot>>
+
+// Ajustements par thème : dans les galeries moderne et futuriste, les tableaux et le passage
+// du couloir ne sont pas tout à fait au même endroit (coordonnées des prototypes).
+type SlotRects = Partial<Record<TemplateId, Partial<Record<string, Rect>>>>
+const NEW_WALLS: SlotRects = {
+  couloir: { art: { x: 306, y: 214, w: 110, h: 207 } },
+  porte: { art: { x: 149, y: 181, w: 167, h: 206 } },
+  carrefour: { art: { x: 574, y: 270, w: 133, h: 99 } },
+  impasse: { art: { x: 518, y: 216, w: 243, h: 162 } },
+}
+export const THEME_SLOTS: Partial<Record<WingId, SlotRects>> = {
+  moderne: { ...NEW_WALLS, couloir: { ...NEW_WALLS.couloir, side: { x: 853, y: 139, w: 123, h: 461 } } },
+  futur: { ...NEW_WALLS, couloir: { ...NEW_WALLS.couloir, side: { x: 853, y: 154, w: 123, h: 446 } } },
+}
 
 // Pans de mur pleins (ni passage ni tableau) pouvant porter un mur fissuré.
 export const WALLS: Record<TemplateId, Partial<Record<Rel, Rect>>> = {

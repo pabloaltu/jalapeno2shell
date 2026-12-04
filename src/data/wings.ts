@@ -6,54 +6,55 @@ export interface StyleInfo {
   range: string
   tone: string
   accent: string // couleur des cadres de l'interface dans cette aile
-  filter: string // filtre CSS appliqué à l'image de la salle (teinte / matière)
+  filter: string // filtre CSS appliqué à l'image de la salle
 }
 
-// Quatre ailes chronologiques de 10 ans, plus le style neutre des sas.
+// Quatre ailes chronologiques, chacune avec son thème de décors (dossier public/assets/views/<id>) :
+// des ruines du passé au futur, en passant par le musée classique et la galerie moderne.
 export const WING_LIST: ReadonlyArray<StyleInfo & { id: WingId; startYear: number }> = [
   {
-    id: 'archives',
-    name: 'Archives',
+    id: 'ruines',
+    name: 'Ruines',
     range: '2006–2015',
-    tone: 'Smartphone, réseaux sociaux, cloud',
+    tone: 'Smartphone, réseaux sociaux, cloud : les vestiges du web 2.0',
     startYear: 2006,
-    accent: '#c89b5a',
-    filter: 'sepia(0.6) saturate(0.85) brightness(0.95)', // briques patinées, ambre
+    accent: '#8fae5a', // mousse sur la pierre
+    filter: 'none',
   },
   {
-    id: 'present',
-    name: 'Présent',
+    id: 'musee',
+    name: 'Musée',
     range: '2016–2026',
     tone: 'IA générative, VE, ARN messager',
     startYear: 2016,
-    accent: '#c0303a',
-    filter: 'none', // velours rouge d'origine
+    accent: '#c0303a', // velours rouge
+    filter: 'none',
   },
   {
-    id: 'horizon',
-    name: 'Horizon',
+    id: 'moderne',
+    name: 'Moderne',
     range: '2027–2036',
     tone: 'Prospective crédible',
     startYear: 2027,
-    accent: '#3ec7c7',
-    filter: 'hue-rotate(165deg) saturate(1.1) brightness(1.05)', // reflets froids, chrome
+    accent: '#d49a5a', // parquet de la galerie
+    filter: 'none',
   },
   {
-    id: 'speculatif',
-    name: 'Spéculatif',
+    id: 'futur',
+    name: 'Futur',
     range: '2037–2046',
     tone: 'Fiction assumée et signalée comme telle',
     startYear: 2037,
-    accent: '#b36bff',
-    filter: 'hue-rotate(255deg) saturate(1.3) contrast(1.05)', // néon violet
+    accent: '#4fe3d8', // néons
+    filter: 'none',
   },
 ]
 
 export const STYLES: Record<StyleId, StyleInfo> = {
-  archives: WING_LIST[0],
-  present: WING_LIST[1],
-  horizon: WING_LIST[2],
-  speculatif: WING_LIST[3],
+  ruines: WING_LIST[0],
+  musee: WING_LIST[1],
+  moderne: WING_LIST[2],
+  futur: WING_LIST[3],
   passage: {
     id: 'passage',
     name: 'Sas du temps',
