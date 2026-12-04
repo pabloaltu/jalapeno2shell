@@ -134,7 +134,7 @@ function mainSpecs(): MainSpec[] {
         tag: `${w.name.toUpperCase()} · ${year}`,
         title: ev ? ev.short : (POP[year]?.short ?? `L'an ${year}`),
         article: ev
-          ? { year, title: ev.title, meta: `${w.name} · ${year}`, text: ev.text, kind: ev.chapters.every((c) => c.kind === 'reel') ? 'reel' : 'anticipation', chapters: ev.chapters }
+          ? { year, title: ev.title, meta: `${w.name} · ${year}`, text: '', kind: ev.chapters.every((c) => c.kind === 'reel') ? 'reel' : 'anticipation', chapters: ev.chapters }
           : cultureArticle(year, POP[year]?.items.slice(0, MAIN_FUN_FACTS) ?? [], POP[year]?.short ?? `${year} en fun facts`, `${w.name} · ${year} · culture pop et fun facts`),
       })
     }
@@ -512,4 +512,3 @@ export function generateMuseum(seed: number): Museum {
 }
 
 export const randomSeed = () => Math.floor(Math.random() * 2 ** 31)
-export const YEARS = LAST_YEAR - WING_LIST[0].startYear + 1
