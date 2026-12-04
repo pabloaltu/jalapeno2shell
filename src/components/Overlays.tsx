@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { Article, ArticleKind, ItemId, StyleId, View } from '../data/views'
 import { ODDS, PAIR_MULT, P_LOSE, RTP, STAKES, SYMBOLS, deNoun, pct, symbolInfo, type SpinResult, type SymbolId } from '../data/casino'
 import { INTROS, ITEMS, PRODUCTS, WEAPONS, type IntroId } from '../data/items'
+import type { EventChapter } from '../data/events'
 import { STYLES, WING_LIST } from '../data/wings'
+import { mediaUrl } from '../media'
 import { fetchBoard, formatTime, type Board, type Entry, type Ranking } from '../leaderboard'
 import { SCORE_RULES } from '../score'
 import { edgeKey, useGame } from '../store'
@@ -12,13 +14,13 @@ import { MascotSettingsForm } from './MascotSettings'
 import { SoundSettingsForm } from './SoundSettings'
 import { ItemIcon } from './ItemIcon'
 import { Pixel } from './Pixel'
-import { SphinxDialog } from './Sphinx'
 import { MERCHANT, SYMBOL_SPRITES } from '../data/sprites'
 
 const KIND_LABEL: Record<ArticleKind, string> = {
   info: 'INFO',
   placeholder: 'CONTENU PROVISOIRE',
   reel: 'FAIT RÉEL',
+  anticipation: 'ANTICIPATION',
   prospective: 'PROSPECTIVE',
   fiction: 'FICTION ASSUMÉE',
 }
@@ -34,15 +36,52 @@ function CartelDialog({ article }: { article: Article }) {
   const btn = useFocusOnMount<HTMLButtonElement>()
   return (
     <div className="veil" onClick={close}>
-      <div className="cartel" role="dialog" aria-modal="true" aria-label="Cartel" onClick={(e) => e.stopPropagation()}>
+      <div className={article.chapters ? 'cartel article' : 'cartel'} role="dialog" aria-modal="true" aria-label="Cartel" onClick={(e) => e.stopPropagation()}>
         <span className="tag">CARTEL · {KIND_LABEL[article.kind]}</span>
         <span className="cartel-title">{article.title}</span>
         <span className="cartel-meta">{article.meta}</span>
-        <span className="cartel-text">{article.text}</span>
+        {article.chapters ? <CartelChapters chapters={article.chapters} /> : <span className="cartel-text">{article.text}</span>}
         <button type="button" className="btn" ref={btn} onClick={close}>
           Fermer
         </button>
       </div>
+    </div>
+  )
+}
+
+// Articles complets de l'année : une image pixel art (bucket S3) avant chaque paragraphe qui en change.
+// La légende est dessinée dans l'image ; sans S3 (dev local), l'image manquante est masquée.
+function CartelChapters({ chapters }: { chapters: EventChapter[] }) {
+  const many = chapters.length > 1
+  return (
+    <div className="cartel-scroll" tabIndex={0} aria-label="Texte de la fiche">
+      {chapters.map((c) => (
+        <section key={c.id} className="cartel-chapter">
+          {(many || c.kind === 'anticipation') && (
+            <h3 className="cartel-chapter-title">
+              {many && c.title}
+              {c.secret && <span className="cartel-badge secret">SALLE SECRÈTE</span>}
+              {c.kind === 'anticipation' && <span className="cartel-badge">ANTICIPATION</span>}
+            </h3>
+          )}
+          {c.paragraphs.map((p, i) => (
+            <div key={i} className="cartel-para">
+              {p.image !== c.paragraphs[i - 1]?.image && (
+                <img
+                  className="cartel-img"
+                  src={mediaUrl(`musee/${p.image}`)}
+                  alt=""
+                  width={1280}
+                  height={720}
+                  loading="lazy"
+                  onError={(e) => (e.currentTarget.hidden = true)}
+                />
+              )}
+              <p className="cartel-text">{p.text}</p>
+            </div>
+          ))}
+        </section>
+      ))}
     </div>
   )
 }
@@ -634,7 +673,7 @@ function PauseDialog() {
         </div>
         <span className="cartel-meta">Portes du temps : leur badge change toutes les 3 s (calme, miroir, téléport, saut ±).</span>
         <span className="cartel-meta">Jetons : fiches lues, nouvelles ailes, passages dérobés. Jeu sans argent réel.</span>
-        <span className="cartel-meta">Sortie : le Sphinx, père de Jalapeño, pose une question sur votre visite. Une IA juge votre réponse.</span>
+        <span className="cartel-meta">Sortie : le colonel garde la porte et pose des questions sur le musée. Jalo, aidé d’une IA, peut vous souffler la réponse.</span>
         <span className="cartel-meta">H ou Ctrl+K : appeler le général Jalo (indice, aide)</span>
         <span className="cartel-meta">M : carte · I : inventaire · F / clic droit : viser · Retour arrière : demi-tour · S : son · Échap : pause</span>
         <div className="row">
@@ -675,8 +714,6 @@ export function Overlays() {
       return <SlotDialog />
     case 'blackjack':
       return <BlackjackTable />
-    case 'sphinx':
-      return <SphinxDialog />
     case 'quiz':
       return <QuizPanel room={overlay.room} />
   }

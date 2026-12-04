@@ -10,7 +10,9 @@ export function describeRoom(): string {
   const g = useGame.getState()
   const v = g.museum.views[g.current]
   const out: string[] = []
-  if (v.hotspots.some((h) => h.kind === 'exit')) out.push('La sortie est devant toi : clique sur la porte.')
+  const blocked = v.host === 'colonel' && !g.quizDone.includes(v.id)
+  if (blocked) out.push('Le colonel barre la porte : clique sur lui et réponds à ses questions. Tu as deux jokers, dont moi !')
+  else if (v.hotspots.some((h) => h.kind === 'exit')) out.push('La sortie est devant toi : clique sur la porte.')
   if (v.deadEnd) out.push('C’est une impasse : fais demi-tour (Retour arrière).')
   if (v.walls.some((w) => !g.broken.includes(w.id)))
     out.push(g.equipped ? 'Un mur fissuré : vise-le (F) et tire. Certains sont des leurres.' : 'Un mur fissuré : il te faudrait une arme pour l’ouvrir.')
@@ -56,8 +58,8 @@ export function giveHint() {
   const r = g.requestHint()
   const m = useMascot.getState()
   m.closeMenu()
-  const text = r === 'go' ? pick(LINES.hintGo) : r === 'back' ? pick(LINES.hintBack) : pick(LINES.hintNone)
-  m.say(free && r !== 'none' ? `${text} ${pick(LINES.hintFree)}` : text, { force: true, mood: 'talk' })
+  const text = r === 'go' ? pick(LINES.hintGo) : r === 'back' ? pick(LINES.hintBack) : r === 'blocked' ? pick(LINES.hintBlocked) : pick(LINES.hintNone)
+  m.say(free && (r === 'go' || r === 'back') ? `${text} ${pick(LINES.hintFree)}` : text, { force: true, mood: 'talk' })
 }
 
 export const hintLabel = (tokens = useGame.getState().tokens) => `Un indice (${tokens < HINT_COST ? 'gratuit' : `${HINT_COST} jetons`})`

@@ -123,7 +123,7 @@ function mainSpecs(): MainSpec[] {
         tag: `${w.name.toUpperCase()} · ${year}`,
         title: ev ? ev.short : `L'an ${year}`,
         article: ev
-          ? { year, title: ev.title, meta: `${w.name} · ${year}`, text: ev.text, kind: w.id === LAST_WING ? 'fiction' : 'prospective' }
+          ? { year, title: ev.title, meta: `${w.name} · ${year}`, text: ev.text, kind: ev.chapters.every((c) => c.kind === 'reel') ? 'reel' : 'anticipation', chapters: ev.chapters }
           : { year, title: `Fiche ${year}`, meta: `${w.name} · ${year}`, text: 'Le contenu de cette année sera ajouté prochainement.', kind: 'placeholder' },
       })
     }
@@ -133,10 +133,10 @@ function mainSpecs(): MainSpec[] {
     style: 'passage',
     tag: 'SORTIE',
     title: 'La sortie du musée',
-    hint: 'La sortie est devant vous, mais le Sphinx en garde la porte. Cliquez dessus pour répondre à sa question.',
-    fixed: 'porte',
+    hint: 'Le colonel garde la porte de sortie. Cliquez sur lui et répondez à ses questions pour l’ouvrir.',
+    fixed: 'quiz', // le colonel barre la sortie, comme les portes du quiz
     exit: true,
-    article: info(LAST_YEAR, 'Merci de votre visite', 'Sortie', 'Vous avez traversé quarante ans d’innovation. Le Sphinx, père de Jalapeño, garde la porte : répondez-lui pour voir votre temps.'),
+    article: info(LAST_YEAR, 'Merci de votre visite', 'Sortie', 'Vous avez traversé quarante ans d’innovation. Le colonel garde la porte : répondez à ses questions pour voir votre temps.'),
   })
   return list
 }
@@ -196,7 +196,7 @@ function tryGenerate(seed: number): Placed[] | null {
     const spec = specs[i]
     used.add(key(x, y))
     if (i === specs.length - 1) {
-      placed[i] = { spec, id: spec.id, template: 'porte', x, y, heading, exits: { F: 'EXIT' }, style: spec.style, year: spec.year, order: i, walls: [], pickups: [], stations: [], doors: {}, decor: 'a' }
+      placed[i] = { spec, id: spec.id, template: 'quiz', x, y, heading, exits: { F: 'EXIT' }, style: spec.style, year: spec.year, order: i, walls: [], pickups: [], stations: [], doors: {}, decor: 'a' }
       return true
     }
     const special = forced.get(i)
@@ -400,16 +400,27 @@ function themeOf(p: Placed): WingId {
   return next?.id ?? FIRST_WING
 }
 
+// Une annexe expose l'article de l'année de sa salle parente, ou à défaut celui de l'année
+// la plus proche qui en a un. Même année et même titre que la fiche principale : la lire
+// deux fois ne rapporte pas deux fois des jetons (clé `année:titre` dans store.ts).
+const EVENT_YEARS = Object.keys(EVENTS).map(Number)
+function annexArticle(year: number | undefined, parentTitle: string | undefined): Article {
+  const meta = parentTitle ? `Salle annexe · ${parentTitle}` : 'Salle annexe'
+  const near = year === undefined ? undefined : EVENT_YEARS.reduce((a, b) => (Math.abs(b - year) < Math.abs(a - year) ? b : a))
+  const ev = near === undefined ? undefined : EVENTS[near]
+  if (near === undefined || !ev) return { year: year ?? 2026, title: `Annexe${year ? ` ${year}` : ''}`, meta, text: 'Une petite salle à l’écart. Contenu à venir.', kind: 'placeholder' }
+  return {
+    year: near,
+    title: ev.title,
+    meta: near === year ? meta : `${meta} · souvenir de ${near}`,
+    text: ev.text,
+    kind: ev.chapters.every((c) => c.kind === 'reel') ? 'reel' : 'anticipation',
+    chapters: ev.chapters,
+  }
+}
+
 function toView(p: Placed): View {
-  const article: Article = p.spec
-    ? p.spec.article
-    : {
-        year: p.year ?? 2026,
-        title: `Annexe${p.year ? ` ${p.year}` : ''}`,
-        meta: p.parentTitle ? `Salle annexe · ${p.parentTitle}` : 'Salle annexe',
-        text: 'Une petite salle à l’écart. Contenu à venir.',
-        kind: 'placeholder',
-      }
+  const article: Article = p.spec ? p.spec.article : annexArticle(p.year, p.parentTitle)
   const theme = themeOf(p)
   const base = SLOTS[p.template] as Record<string, { rect: Hotspot['rect']; icon: Hotspot['icon'] }>
   const over = THEME_SLOTS[theme]?.[p.template] ?? {}
@@ -421,7 +432,7 @@ function toView(p: Placed): View {
     const label = (p.template === 'porte' || p.template === 'echoppe' || p.template === 'blackjack') && rel === 'F' ? 'Ouvrir la porte' : LABELS[rel]
     hotspots.push(
       to === 'EXIT'
-        ? { id: rel, kind: 'exit', label: 'Face au Sphinx', aria: 'Sortir du musée : le Sphinx garde la porte', icon: slot.icon, rect: slot.rect }
+        ? { id: rel, kind: 'exit', label: 'Sortir du musée', aria: 'Sortir du musée par la porte ouverte par le colonel', icon: slot.icon, rect: slot.rect }
         : { id: rel, kind: 'go', to, label, aria: label, icon: slot.icon, rect: slot.rect, door: p.doors[rel] },
     )
   })
