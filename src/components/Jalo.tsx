@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import assisUrl from '../assets/mascot/jalo-assis.png'
 import croupierUrl from '../assets/mascot/jalo-croupier.png'
+import colBloqueUrl from '../assets/mascot/colonel-bloque.png'
+import colOuvreUrl from '../assets/mascot/colonel-ouvre.png'
+import colQuestionUrl from '../assets/mascot/colonel-question.png'
 import marcheUrl from '../assets/mascot/jalo-marche.png'
 import parleUrl from '../assets/mascot/jalo-parle.png'
 import portraitUrl from '../assets/mascot/jalo-portrait.png'
@@ -17,8 +20,12 @@ import { useBlink } from './useBlink'
 //   assis   : à son bureau (l'image 3 a les yeux fermés : il dort)
 //   portrait: tête parlante du dialogue (52 × 50)
 //   croupier: bras ouverts derrière la table de blackjack
+// Le colonel (Grand Quiz) : bras écartés devant la porte, désignant la porte, tête parlante (56 × 56)
 const SHEETS = {
   croupier: { url: croupierUrl, w: 80, h: 80 },
+  colonelBloque: { url: colBloqueUrl, w: 80, h: 80 },
+  colonelOuvre: { url: colOuvreUrl, w: 80, h: 80 },
+  colonelQuestion: { url: colQuestionUrl, w: 56, h: 56 },
   parle: { url: parleUrl, w: 80, h: 80 },
   marche: { url: marcheUrl, w: 80, h: 80 },
   assis: { url: assisUrl, w: 80, h: 80 },

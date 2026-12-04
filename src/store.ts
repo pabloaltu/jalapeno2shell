@@ -43,6 +43,7 @@ export type Overlay =
   | { type: 'shop'; station: string }
   | { type: 'slot'; station: string }
   | { type: 'blackjack'; station: string }
+  | { type: 'quiz'; room: ViewId }
   | { type: 'leaderboard'; highlight?: number }
   | { type: 'cartel'; article: Article }
   | null
@@ -130,6 +131,8 @@ const fresh = (museum: Museum = generateMuseum(randomSeed())) => ({
   visits: {} as Record<ViewId, number>,
   recent: [] as boolean[], // nouvelles salles parmi les derniers déplacements
   hint: null as { room: ViewId; id: string } | null, // passage mis en évidence par l'indice
+  // --- Grand Quiz du Colonel ---
+  quizDone: [] as ViewId[], // salles dont le colonel a ouvert la porte
 })
 
 interface GameState extends ReturnType<typeof fresh> {
@@ -163,6 +166,8 @@ interface GameState extends ReturnType<typeof fresh> {
   spin: (stake: number) => SpinResult | null
   award: (amount: number) => void
   stakeTokens: (stake: number) => boolean
+  openQuiz: (room: ViewId) => void
+  openQuizDoor: (room: ViewId) => void
 
   passDoor: (h: Extract<Hotspot, { kind: 'go' }>) => DoorEffect
   requestHint: () => 'go' | 'back' | 'none'
@@ -440,6 +445,18 @@ export const useGame = create<GameState>()((set, get) => {
     },
 
     award: (amount) => set((s) => ({ tokens: s.tokens + amount })),
+
+    // ---------- Grand Quiz du Colonel (la partie IA pilote les questions) ----------
+    openQuiz: (room) => {
+      const target: Overlay = { type: 'quiz', room }
+      set((s) => ({ clicks: s.clicks + 1, overlay: introOnce('quiz', target) ?? target }))
+    },
+    openQuizDoor: (room) => {
+      if (get().quizDone.includes(room)) return
+      set((s) => ({ quizDone: [...s.quizDone, room] }))
+      toast('Le colonel s’écarte : la porte est ouverte')
+      emit({ type: 'quizDoor' })
+    },
     // mise d'un jeu de table : retirée tout de suite, rendue avec le gain par award()
     stakeTokens: (stake) => {
       const s = get()
