@@ -58,10 +58,10 @@ export interface Wall {
   to?: ViewId
 }
 
-// Marchand, machine à sous ou borne d'arcade posé dans une salle.
+// Marchand ou machine de jeu d'une salle.
 export interface Station {
   id: string
-  kind: 'merchant' | 'slot' | 'arcade'
+  kind: 'merchant' | 'slot'
   rect: Rect
   baked?: boolean // déjà dessiné dans le décor (échoppe, salon de jeu) : pas de sprite
   extra?: { rect: Rect; label: string } // seconde zone cliquable (levier de la machine)

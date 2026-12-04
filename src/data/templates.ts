@@ -78,14 +78,6 @@ export const FLOOR: Partial<Record<TemplateId, { x: number; y: number }>> = {
   impasse: { x: 360, y: 560 },
 }
 
-// Emplacement de la borne d'arcade (taille du sprite comprise), hors zones cliquables.
-export const ARCADE_SPOT: Partial<Record<TemplateId, Rect>> = {
-  couloir: { x: 1000, y: 400, w: 128, h: 192 },
-  porte: { x: 1010, y: 400, w: 128, h: 192 },
-  carrefour: { x: 965, y: 400, w: 128, h: 192 },
-  impasse: { x: 1000, y: 400, w: 128, h: 192 },
-}
-
 // Personnages et machines déjà dessinés dans les décors.
 export const MERCHANT_BAKED: Rect = { x: 595, y: 199, w: 140, h: 170 }
 export const SLOT_BAKED = { rect: { x: 582, y: 253, w: 117, h: 88 }, lever: { x: 710, y: 219, w: 60, h: 118 } }

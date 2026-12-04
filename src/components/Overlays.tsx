@@ -6,7 +6,6 @@ import { STYLES, WING_LIST } from '../data/wings'
 import { fetchBoard, formatTime, type Board, type Entry, type Ranking } from '../leaderboard'
 import { SCORE_RULES } from '../score'
 import { edgeKey, useGame } from '../store'
-import { BreakoutDialog } from './Breakout'
 import { MascotSettingsForm } from './MascotSettings'
 import { SoundSettingsForm } from './SoundSettings'
 import { ItemIcon } from './ItemIcon'
@@ -545,18 +544,12 @@ function PauseDialog() {
   const close = useGame((s) => s.closeOverlay)
   const reset = useGame((s) => s.reset)
   const openLeaderboard = useGame((s) => s.openLeaderboard)
-  const scanlines = useGame((s) => s.scanlines)
-  const setScanlines = useGame((s) => s.setScanlines)
   const btn = useFocusOnMount<HTMLButtonElement>()
   return (
     <div className="veil" onClick={close}>
       <div className="cartel pause" role="dialog" aria-modal="true" aria-label="Pause" onClick={(e) => e.stopPropagation()}>
         <span className="tag">PAUSE · LE CHRONOMÈTRE EST ARRÊTÉ</span>
-        <span className="cartel-title">Musée-labyrinthe</span>
-        <label className="check">
-          <input type="checkbox" checked={scanlines} onChange={(e) => setScanlines(e.target.checked)} />
-          Lignes de balayage (effet CRT)
-        </label>
+        <span className="cartel-title">Musée de Jalapeville</span>
         <div className="settings-row">
           <SoundSettingsForm />
           <MascotSettingsForm />
@@ -601,8 +594,6 @@ export function Overlays() {
       return <ShopDialog station={overlay.station} />
     case 'slot':
       return <SlotDialog />
-    case 'breakout':
-      return <BreakoutDialog />
   }
 }
 

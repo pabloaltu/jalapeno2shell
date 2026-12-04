@@ -69,5 +69,3 @@ export const STYLES: Record<StyleId, StyleInfo> = {
 /** Première et dernière aile de la visite (décors de l'entrée et de la sortie, aile de fiction). */
 export const FIRST_WING = WING_LIST[0].id
 export const LAST_WING = WING_LIST[WING_LIST.length - 1].id
-/** Aile 2016–2026, celle de la borne d'arcade. */
-export const ARCADE_WING = WING_LIST.find((w) => w.startYear === 2016)!.id

@@ -16,7 +16,6 @@ export type GameEvent =
   | { type: 'read'; reward: boolean }
   | { type: 'buy'; product: ProductId }
   | { type: 'spin'; result: SpinResult; stake: number }
-  | { type: 'arcade'; bricks: number; cleared: boolean }
   | { type: 'hint'; ok: boolean; free: boolean }
 
 type Listener = (e: GameEvent) => void

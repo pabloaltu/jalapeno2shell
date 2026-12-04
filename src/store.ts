@@ -11,8 +11,6 @@ import {
   type DoorEffect,
 } from './data/doors'
 import {
-  ARCADE_CLEAR_MS,
-  ARCADE_CLEAR_TOKENS,
   DECOY_PENALTY_MS,
   HINT_COST,
   ENERGY_CELL,
@@ -21,7 +19,6 @@ import {
   ITEMS,
   OIL_FLASK,
   PRODUCTS,
-  TOKENS_BRICK,
   TOKENS_READ,
   TOKENS_SHORTCUT,
   TOKENS_START,
@@ -43,7 +40,6 @@ export type Overlay =
   | { type: 'intro'; id: IntroId; then?: Overlay } // « Compris » ouvre ensuite `then`
   | { type: 'shop'; station: string }
   | { type: 'slot'; station: string }
-  | { type: 'breakout'; station: string }
   | { type: 'leaderboard'; highlight?: number }
   | { type: 'cartel'; article: Article }
   | null
@@ -64,7 +60,6 @@ export interface Result extends Partial<Omit<Submitted, 'online' | 'score'>> {
 
 export type MoveDir = 'fwd' | 'back' | 'tele' | 'warp'
 
-const SCANLINES_KEY = 'jalapeno2shell:scanlines'
 const NAME_KEY = 'jalapeno2shell:name'
 const INTROS_KEY = 'jalapeno2shell:intros'
 const OIL_START = 100
@@ -129,9 +124,6 @@ const fresh = (museum: Museum = generateMuseum(randomSeed())) => ({
   mirror: 0, // salles restantes vues en miroir
   doors: 0, // portes du temps franchies avec un effet (classement)
   jumps: [] as string[], // téléportations (pointillés sur la carte)
-  // --- casse-briques ---
-  arcadePlayed: [] as string[],
-  arcadeRun: null as { station: string; bricks: number; launched: boolean; settled: boolean } | null,
   // --- aide de la mascotte ---
   visits: {} as Record<ViewId, number>,
   recent: [] as boolean[], // nouvelles salles parmi les derniers déplacements
@@ -140,7 +132,6 @@ const fresh = (museum: Museum = generateMuseum(randomSeed())) => ({
 
 interface GameState extends ReturnType<typeof fresh> {
   playerName: string
-  scanlines: boolean
   seenIntros: IntroId[]
 
   enter: (name: string) => boolean
@@ -156,7 +147,6 @@ interface GameState extends ReturnType<typeof fresh> {
   finish: () => void
   reset: () => void
   dismissBanner: () => void
-  setScanlines: (on: boolean) => void
 
   pickUp: (p: Pickup) => void
   equip: (id: ItemId | null) => void
@@ -172,9 +162,6 @@ interface GameState extends ReturnType<typeof fresh> {
   award: (amount: number) => void
 
   passDoor: (h: Extract<Hotspot, { kind: 'go' }>) => DoorEffect
-  arcadeLaunch: () => void
-  arcadeBrick: () => void
-  arcadeEnd: (cleared: boolean) => void
   requestHint: () => 'go' | 'back' | 'none'
 }
 
@@ -238,28 +225,9 @@ export const useGame = create<GameState>()((set, get) => {
     for (const level of [25, 10]) if (prevOil > level && nextOil <= level) emit({ type: 'oil', level })
   }
 
-  // Fin de partie de casse-briques : jetons par brique, bonus si le mur est abattu.
-  const settleArcade = (cleared: boolean) => {
-    const run = get().arcadeRun
-    if (!run || run.settled) return
-    if (!run.launched) {
-      set({ arcadeRun: null }) // repartir sans jouer ne consomme pas la partie
-      return
-    }
-    const gain = run.bricks * TOKENS_BRICK + (cleared ? ARCADE_CLEAR_TOKENS : 0)
-    set((s) => ({
-      arcadeRun: { ...run, settled: true },
-      tokens: s.tokens + gain,
-      elapsedMs: cleared ? Math.max(0, s.elapsedMs - ARCADE_CLEAR_MS) : s.elapsedMs,
-    }))
-    toast(cleared ? `Mur du temps abattu ! +${gain} jetons, −${ARCADE_CLEAR_MS / 1000} s` : `Casse-site : +${gain} jetons`)
-    emit({ type: 'arcade', bricks: run.bricks, cleared })
-  }
-
   return {
     ...fresh(),
     playerName: read(NAME_KEY) ?? '',
-    scanlines: read(SCANLINES_KEY) === '1',
     seenIntros: readIntros(),
 
     enter: (rawName) => {
@@ -309,7 +277,6 @@ export const useGame = create<GameState>()((set, get) => {
     toggleInventory: () => set((s) => ({ overlay: s.overlay?.type === 'inventory' ? null : { type: 'inventory' } })),
     openLeaderboard: (highlight) => set({ overlay: { type: 'leaderboard', highlight } }),
     closeOverlay: () => {
-      if (get().overlay?.type === 'breakout') settleArcade(false) // quitter la borne : on garde les briques cassées
       set((s) => ({ overlay: s.overlay?.type === 'intro' ? (s.overlay.then ?? null) : null }))
     },
 
@@ -333,11 +300,6 @@ export const useGame = create<GameState>()((set, get) => {
 
     reset: () => set({ ...fresh() }),
     dismissBanner: () => set({ banner: null }),
-
-    setScanlines: (on) => {
-      write(SCANLINES_KEY, on ? '1' : '0')
-      set({ scanlines: on })
-    },
 
     // ---------- Inventaire ----------
     pickUp: (p) => {
@@ -431,15 +393,6 @@ export const useGame = create<GameState>()((set, get) => {
     // ---------- Économie ----------
     openStation: (id, kind) => {
       set((s) => ({ clicks: s.clicks + 1 }))
-      if (kind === 'arcade') {
-        if (get().arcadePlayed.includes(id)) {
-          toast('GAME OVER : une seule partie par visite')
-          return
-        }
-        const target: Overlay = { type: 'breakout', station: id }
-        set({ arcadeRun: { station: id, bricks: 0, launched: false, settled: false }, overlay: introOnce('arcade', target) ?? target })
-        return
-      }
       const target: Overlay = kind === 'merchant' ? { type: 'shop', station: id } : { type: 'slot', station: id }
       set({ overlay: introOnce(kind === 'merchant' ? 'marchand' : 'casino', target) ?? target })
     },
@@ -518,16 +471,6 @@ export const useGame = create<GameState>()((set, get) => {
       }
       return effect
     },
-
-    // ---------- Casse-briques ----------
-    arcadeLaunch: () =>
-      set((s) =>
-        s.arcadeRun && !s.arcadeRun.launched
-          ? { arcadeRun: { ...s.arcadeRun, launched: true }, arcadePlayed: [...s.arcadePlayed, s.arcadeRun.station] }
-          : {},
-      ),
-    arcadeBrick: () => set((s) => (s.arcadeRun ? { arcadeRun: { ...s.arcadeRun, bricks: s.arcadeRun.bricks + 1 } } : {})),
-    arcadeEnd: (cleared) => settleArcade(cleared),
 
     // ---------- Indice de la mascotte : montre le passage du chemin principal ----------
     requestHint: () => {
