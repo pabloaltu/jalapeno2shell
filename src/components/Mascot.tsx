@@ -210,7 +210,7 @@ export function Mascot() {
   // félicitations à la sortie ; tout se range au retour à l'accueil
   useEffect(() => {
     const m = useMascot.getState()
-    if (phase === 'finished') m.say('Mission accomplie, soldat ! Ton temps est inscrit au classement.', { force: !m.reduced && m.talk, mood: 'cheer' })
+    if (phase === 'finished') m.say('Mission accomplie, soldat ! Ton temps est inscrit au classement.', { force: !m.reduced && m.parole !== 'muet', mood: 'cheer' })
     if (phase === 'start') {
       m.dismiss()
       m.closeMenu()
@@ -250,7 +250,9 @@ export function Mascot() {
     )
   }
 
+  // le dialogue est rendu hors du bloc de la mascotte, pour se centrer sur l'écran
   return (
+    <>
     <div className={`mascot mood-${mood}`}>
       {live}
       <button
@@ -271,7 +273,8 @@ export function Mascot() {
         )}
       </button>
       {!menu && <SpeechBubble />}
-      {dialog}
     </div>
+    {dialog}
+    </>
   )
 }
