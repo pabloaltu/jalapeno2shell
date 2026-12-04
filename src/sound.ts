@@ -246,10 +246,10 @@ interface Theme {
 export type MusicTheme = StyleId | 'arcade'
 const THEMES: Record<MusicTheme, Theme> = {
   passage: { bpm: 66, root: 196, scale: [0, 3, 7, 10, 12], chords: [0, 5, 3, 7], lead: 'sine', density: 0.25 },
-  ruines: { bpm: 76, root: 220, scale: [0, 3, 5, 7, 10], chords: [0, 8, 3, 10], lead: 'triangle', density: 0.4 },
-  musee: { bpm: 96, root: 261.6, scale: [0, 2, 4, 7, 9], chords: [0, 9, 5, 7], lead: 'square', density: 0.5 },
-  moderne: { bpm: 112, root: 293.7, scale: [0, 2, 3, 5, 7, 9, 10], chords: [0, 10, 5, 3], lead: 'square', density: 0.6 },
-  futur: { bpm: 124, root: 246.9, scale: [0, 2, 4, 6, 8, 10], chords: [0, 6, 2, 8], lead: 'sine', density: 0.7 },
+  musee: { bpm: 84, root: 220, scale: [0, 3, 5, 7, 10], chords: [0, 8, 3, 10], lead: 'triangle', density: 0.45 },
+  moderne: { bpm: 104, root: 261.6, scale: [0, 2, 4, 7, 9], chords: [0, 9, 5, 7], lead: 'square', density: 0.5 },
+  futur: { bpm: 120, root: 293.7, scale: [0, 2, 3, 5, 7, 9, 10], chords: [0, 10, 5, 3], lead: 'square', density: 0.65 },
+  ruines: { bpm: 66, root: 246.9, scale: [0, 2, 4, 6, 8, 10], chords: [0, 6, 2, 8], lead: 'sine', density: 0.3 }, // désolation : gamme par tons
   arcade: { bpm: 140, root: 329.6, scale: [0, 2, 4, 7, 9, 12], chords: [0, 5, 7, 5], lead: 'square', density: 0.75 },
 }
 
