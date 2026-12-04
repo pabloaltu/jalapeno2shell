@@ -7,6 +7,7 @@
 //      answer(i)    : le joueur choisit la réponse i (0 à 3)
 //      joker(kind)  : '5050' ou 'jalo'
 //      restart()    : le joueur recommence après une défaite
+//      stop()       : le joueur ferme le quiz (annuler les rappels en attente)
 //   2. met l'écran à jour avec        useQuiz.getState().show({ ... })   (voir QuizView)
 //   3. une fois le quiz gagné, ouvre la porte : useGame.getState().openQuizDoor(room)
 //      (ou affiche phase 'won' : le bouton « Passer la porte » l'ouvre lui-même)
@@ -38,6 +39,7 @@ export interface QuizHandlers {
   answer?: (index: number) => void
   joker?: (kind: Joker) => void
   restart?: () => void
+  stop?: () => void
 }
 
 export const DEFAULT_LADDER = ['100', '500', '1 000', '5 000', '20 000', '100 000', '1 000 000']
