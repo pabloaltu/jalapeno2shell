@@ -1,14 +1,15 @@
 // Serveur du classement (défi Lasergame « Dédale ») : Node 24 + MySQL.
 //   node server/index.ts          → API sur http://localhost:8787 (et le jeu compilé s'il existe)
 // Variables : PORT, DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME (voir .env.example),
-//             ALLOWED_ORIGIN (CORS, si le jeu est hébergé ailleurs), ESIEA_LLM_KEY (Sphinx).
+//             ALLOWED_ORIGIN (CORS, si le jeu est hébergé ailleurs), ESIEA_LLM_KEY (Appel à Jalo).
 // Au démarrage, les migrations en attente (server/migrations) sont appliquées.
 //
 //   GET  /api/health
 //   GET  /api/media/<chemin>                  → fichier du bucket S3 (voir server/media.ts)
 //   GET  /api/scores?by=score|time&limit=10   → { entries, total }
 //   POST /api/scores { name, ms, rooms, clicks, tokens, doors, seed? } → { id, rank, total, score }
-//   POST /api/sphinx { question, answer }   → { accepted, comment }  (juge IA, voir server/sphinx.ts)
+//   POST /api/colonel/quiz { count, years }  → { questions }  (le colonel invente son quiz, IA : voir server/colonel.ts)
+//   POST /api/colonel { question, choices }  → { letter, comment }  (joker « Appel à Jalo », IA)
 //
 // Le score est recalculé ici : le client n'envoie que les mesures de la partie.
 
@@ -18,10 +19,10 @@ import { dirname, extname, join, normalize, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise'
 import { computeScore } from '../src/score.ts'
+import { askJalo, colonelEnabled, generateQuiz, parseJaloCall, parseQuizCall } from './colonel.ts'
 import { createPool, dbConfig } from './db.ts'
 import { mediaEnabled, serveMedia } from './media.ts'
 import { migrate } from './migrate.ts'
-import { judge, parseAnswer, parseQuestion, sphinxEnabled } from './sphinx.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const PORT = Number(process.env.PORT ?? 8787)
@@ -82,7 +83,8 @@ function parseRun(body: unknown): Run | string {
 // ---------- Limitation du débit (par adresse, en mémoire) ----------
 const WINDOW_MS = 60_000
 const MAX_POSTS = 10
-const MAX_SPHINX = 12 // réponses jugées par minute et par adresse (chaque appel coûte un appel d'IA)
+const MAX_COLONEL = 12 // appels à Jalo par minute et par adresse (chaque appel coûte un appel d'IA)
+const MAX_QUIZ = 6 // quiz générés par minute et par adresse (un appel d'IA chacun)
 const hits = new Map<string, number[]>()
 
 // Adresse du joueur. Derrière Apache, la socket vient toujours de 127.0.0.1 : on lit X-Forwarded-For
@@ -143,14 +145,14 @@ function readBody(req: IncomingMessage): Promise<unknown> {
 type Row = RowDataPacket & { id: number; name: string; ms: number; rooms: number; clicks: number; tokens: number; doors: number; score: number; created_at: number }
 const publicEntry = (r: Row, rank: number) => ({ id: r.id, rank, name: r.name, ms: r.ms, rooms: r.rooms, clicks: r.clicks, tokens: r.tokens, doors: r.doors, score: r.score, at: Number(r.created_at) })
 
-// Le Sphinx : la réponse libre du joueur est jugée par l'IA. 503 → le jeu juge lui-même, en plus simple.
-async function sphinx(req: IncomingMessage, res: ServerResponse) {
+// Appel à Jalo : l'IA choisit une réponse parmi celles qui restent. 503 → le jeu répond lui-même, en plus simple.
+async function colonel(req: IncomingMessage, res: ServerResponse) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST')
     return send(res, 405, { error: 'Méthode non permise' })
   }
-  if (!sphinxEnabled()) return send(res, 503, { error: 'Juge IA non configuré (ESIEA_LLM_KEY)' })
-  if (limited(clientIp(req), 'sphinx', MAX_SPHINX)) return send(res, 429, { error: 'Le Sphinx a besoin de souffler, réessayez dans une minute' })
+  if (!colonelEnabled()) return send(res, 503, { error: 'IA non configurée (ESIEA_LLM_KEY)' })
+  if (limited(clientIp(req), 'colonel', MAX_COLONEL)) return send(res, 429, { error: 'Le général a besoin de souffler, réessayez dans une minute' })
   if (!(req.headers['content-type'] ?? '').includes('application/json')) return send(res, 415, { error: 'JSON attendu' })
   let body: unknown
   try {
@@ -158,25 +160,48 @@ async function sphinx(req: IncomingMessage, res: ServerResponse) {
   } catch (e) {
     return send(res, (e as Error).message === 'too-large' ? 413 : 400, { error: 'Corps invalide' })
   }
-  const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
-  const question = parseQuestion(b.question)
-  const answer = parseAnswer(b.answer)
-  if (!question) return send(res, 400, { error: 'Question invalide' })
-  if (!answer) return send(res, 400, { error: 'Réponse trop courte' })
+  const call = parseJaloCall(body)
+  if (!call) return send(res, 400, { error: 'Question invalide' })
   try {
-    return send(res, 200, { ...(await judge(question, answer)), source: 'ia' })
+    return send(res, 200, { ...(await askJalo(call)), source: 'ia' })
   } catch (e) {
-    console.error('[sphinx]', (e as Error).message)
-    return send(res, 503, { error: 'Le Sphinx est muet' })
+    console.error('[colonel]', (e as Error).message)
+    return send(res, 503, { error: 'Le général est injoignable' })
+  }
+}
+
+// Le colonel invente son quiz : une requête IA par quiz. 503 → le jeu tire ses questions localement.
+async function colonelQuiz(req: IncomingMessage, res: ServerResponse) {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST')
+    return send(res, 405, { error: 'Méthode non permise' })
+  }
+  if (!colonelEnabled()) return send(res, 503, { error: 'IA non configurée (ESIEA_LLM_KEY)' })
+  if (limited(clientIp(req), 'colonel-quiz', MAX_QUIZ)) return send(res, 429, { error: 'Le colonel a besoin de souffler, réessayez dans une minute' })
+  if (!(req.headers['content-type'] ?? '').includes('application/json')) return send(res, 415, { error: 'JSON attendu' })
+  let body: unknown
+  try {
+    body = await readBody(req)
+  } catch (e) {
+    return send(res, (e as Error).message === 'too-large' ? 413 : 400, { error: 'Corps invalide' })
+  }
+  const call = parseQuizCall(body)
+  if (!call) return send(res, 400, { error: 'Demande de quiz invalide' })
+  try {
+    return send(res, 200, { questions: await generateQuiz(call), source: 'ia' })
+  } catch (e) {
+    console.error('[colonel/quiz]', (e as Error).message)
+    return send(res, 503, { error: 'Le colonel n’a pas préparé ses questions' })
   }
 }
 
 async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
   if (url.pathname === '/api/health') {
     await db.query('SELECT 1')
-    return send(res, 200, { ok: true, media: mediaEnabled(), sphinx: sphinxEnabled() })
+    return send(res, 200, { ok: true, media: mediaEnabled(), colonel: colonelEnabled() })
   }
-  if (url.pathname === '/api/sphinx') return sphinx(req, res)
+  if (url.pathname === '/api/colonel/quiz') return colonelQuiz(req, res)
+  if (url.pathname === '/api/colonel') return colonel(req, res)
   if (url.pathname.startsWith('/api/media/')) return serveMedia(req, res, url.pathname.slice('/api/media/'.length))
   if (url.pathname !== '/api/scores') return send(res, 404, { error: 'Introuvable' })
 

@@ -133,10 +133,10 @@ function mainSpecs(): MainSpec[] {
     style: 'passage',
     tag: 'SORTIE',
     title: 'La sortie du musée',
-    hint: 'La sortie est devant vous, mais le Sphinx en garde la porte. Cliquez dessus pour répondre à sa question.',
-    fixed: 'porte',
+    hint: 'Le colonel garde la porte de sortie. Cliquez sur lui et répondez à ses questions pour l’ouvrir.',
+    fixed: 'quiz', // le colonel barre la sortie, comme les portes du quiz
     exit: true,
-    article: info(LAST_YEAR, 'Merci de votre visite', 'Sortie', 'Vous avez traversé quarante ans d’innovation. Le Sphinx, père de Jalapeño, garde la porte : répondez-lui pour voir votre temps.'),
+    article: info(LAST_YEAR, 'Merci de votre visite', 'Sortie', 'Vous avez traversé quarante ans d’innovation. Le colonel garde la porte : répondez à ses questions pour voir votre temps.'),
   })
   return list
 }
@@ -196,7 +196,7 @@ function tryGenerate(seed: number): Placed[] | null {
     const spec = specs[i]
     used.add(key(x, y))
     if (i === specs.length - 1) {
-      placed[i] = { spec, id: spec.id, template: 'porte', x, y, heading, exits: { F: 'EXIT' }, style: spec.style, year: spec.year, order: i, walls: [], pickups: [], stations: [], doors: {}, decor: 'a' }
+      placed[i] = { spec, id: spec.id, template: 'quiz', x, y, heading, exits: { F: 'EXIT' }, style: spec.style, year: spec.year, order: i, walls: [], pickups: [], stations: [], doors: {}, decor: 'a' }
       return true
     }
     const special = forced.get(i)
@@ -421,7 +421,7 @@ function toView(p: Placed): View {
     const label = (p.template === 'porte' || p.template === 'echoppe' || p.template === 'blackjack') && rel === 'F' ? 'Ouvrir la porte' : LABELS[rel]
     hotspots.push(
       to === 'EXIT'
-        ? { id: rel, kind: 'exit', label: 'Face au Sphinx', aria: 'Sortir du musée : le Sphinx garde la porte', icon: slot.icon, rect: slot.rect }
+        ? { id: rel, kind: 'exit', label: 'Sortir du musée', aria: 'Sortir du musée par la porte ouverte par le colonel', icon: slot.icon, rect: slot.rect }
         : { id: rel, kind: 'go', to, label, aria: label, icon: slot.icon, rect: slot.rect, door: p.doors[rel] },
     )
   })

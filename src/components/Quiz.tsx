@@ -4,7 +4,7 @@ import { useGame } from '../store'
 import { JaloSprite } from './Jalo'
 
 // Le Grand Quiz du Colonel : graphisme seulement. Les questions, les réponses justes et la
-// progression viennent de la partie IA, qui pilote l'écran par src/quiz.ts.
+// progression viennent de src/colonel.ts, qui pilote l'écran par src/quiz.ts.
 
 /** Le colonel dans le décor : il barre la porte, puis s'écarte et la désigne une fois le quiz gagné. */
 export function ColonelStage() {
@@ -39,7 +39,7 @@ export function ColonelStage() {
 
 const LETTERS = ['A', 'B', 'C', 'D']
 
-/** Écran du quiz, piloté par l'IA (useQuiz). */
+/** Écran du quiz, piloté par le colonel (useQuiz). */
 export function QuizPanel({ room }: { room: string }) {
   const close = useGame((s) => s.closeOverlay)
   const openQuizDoor = useGame((s) => s.openQuizDoor)
@@ -51,6 +51,7 @@ export function QuizPanel({ room }: { room: string }) {
   useEffect(() => {
     useQuiz.getState().reset()
     useQuiz.getState().handlers.start?.(room)
+    return () => useQuiz.getState().handlers.stop?.() // fermeture : plus de rappel en attente
   }, [room])
   useEffect(() => first.current?.focus(), [q.phase, q.step])
 
@@ -94,7 +95,7 @@ export function QuizPanel({ room }: { room: string }) {
             « {ready ? q.line : 'Mes questions ne sont pas encore arrivées, soldat. Pour cette fois, je vous laisse passer.'} »
           </span>
           <div className="quiz-question">
-            {ready ? q.question || 'Le colonel prépare sa question…' : 'Questions posées par l’IA : pas encore branchée.'}
+            {ready ? q.question || 'Le colonel prépare sa question…' : 'Questions du colonel : pas encore branchées.'}
           </div>
           {ready && q.answers.length > 0 && q.phase !== 'won' && (
             <div className="quiz-answers">

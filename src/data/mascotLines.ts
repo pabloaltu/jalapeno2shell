@@ -56,6 +56,7 @@ export const LINES = {
   hintGo: ['Suis le cadre vert : c’est le chemin principal.', 'Par là, soldat ! Le passage en vert.'],
   hintBack: ['Cette salle est à l’écart du chemin principal : fais demi-tour, le bouton clignote en vert.'],
   hintFree: ['Tu es à court de jetons : celui-là, c’est cadeau.'],
+  hintBlocked: ['Le colonel barre le passage : clique sur lui et réponds à ses questions !'],
   hintNone: ['Je ne vois pas d’autre chemin d’ici. Essaie la carte (M).'],
   wake: ['Hein ? Je ne dormais pas, je méditais.'],
 } as const
