@@ -56,16 +56,24 @@ Formats servis : png, jpg, gif, webp, avif, svg, ico, mp3, ogg, wav, m4a, mp4, w
 - Les 44 articles (32 années) sont dans `src/data/events.ts`, **généré** depuis `contenu/contenu_par_annee.json` :
   corriger le JSON puis `python3 contenu/generer_events.py contenu/contenu_par_annee.json src/data/events.ts`.
 - Une image pixel art par paragraphe (174 images 1280×720) dans le bucket, sous `musee/images/<article>/<k>.png`,
-  affichées dans la fiche de la salle (`CartelChapters`, `src/components/Overlays.tsx`).
+  affichées dans la fiche de la salle (`CartelChapters`, `src/components/Overlays.tsx`) : un carrousel, une page
+  par paragraphe (image + texte), sans défilement.
+- **Culture pop, mèmes et fun facts** : `src/data/popculture.ts`, année par année. Les salles annexes en montrent
+  une ou deux trouvailles chacune (jamais deux fois la même) ; les années sans article (2009, 2010, 2013, 2014, 2017,
+  2018, 2019, 2023, 2025) en font la fiche de leur salle. À partir de 2027, tout est imaginé (culture pop d'anticipation).
+- **Easter eggs** : `src/data/eggs.ts` (code Konami, mots tapés au clavier, « F » en 2014, clics sur Jalo…), quelques
+  jetons une seule fois par partie ; des indices se cachent dans les fiches des annexes, le compteur est dans la Pause.
   Déjà envoyées dans `preprod/musee/` ; avant la mise en prod, envoyer aussi dans `prod/` :
   `rclone copy esiea:jalapeville-media/preprod/musee esiea:jalapeville-media/prod/musee --progress`.
 
 ## Page de garde et colonel
 
-- La **page de garde** (`CoverScreen` dans `src/components/Screens.tsx`) s'affiche avant la saisie du nom ;
-  ses textes sont dans `src/data/cover.ts`. Le bouton « Règles » de l'accueil la rouvre.
-- Le **colonel** (Grand Quiz) barre la porte de la salle « Sortie » et une porte au milieu du musée. Il pose des
-  questions à quatre réponses sur le musée, de plus en plus difficiles : 7 à la sortie, 4 à la porte du milieu.
+- La **présentation** (`CoverScreen` dans `src/components/Screens.tsx`) s'affiche avant la saisie du nom, en carrousel
+  (le jeu, l'objectif, comment jouer, les épreuves) ; ses textes sont dans `src/data/cover.ts`. Le bouton
+  « Présentation » de l'accueil la rouvre.
+- Le **colonel** (Grand Quiz) barre la porte de la salle « Sortie » et une porte au milieu du musée (dans la seconde
+  moitié d'une aile). Il pose des questions à quatre réponses sur le musée, de plus en plus difficiles : 7 à la sortie,
+  4 à la porte du milieu, où il n'interroge **que sur les années déjà visitées** (`strict`, côté client et serveur).
   **L'IA les invente** au début de chaque quiz (`POST /api/colonel/quiz`, une seule requête IA, `server/colonel.ts`),
   à partir du contenu du musée (ailes, salles d'événements) en privilégiant les salles déjà vues par le joueur.
   Le serveur valide chaque question et remélange les réponses. Si l'IA est muette (pas de clé, erreur, délai),
@@ -79,6 +87,13 @@ Formats servis : png, jpg, gif, webp, avif, svg, ico, mp3, ogg, wav, m4a, mp4, w
   Budget : un quiz coûte une requête (≈ 1 000 jetons) + une par appel à Jalo ; limité à 6 quiz par minute et par adresse.
 - Pour tester en local : renseigner `ESIEA_LLM_KEY` dans `.env` (demander la clé à l'équipe),
   puis `npm run server` et `npm run dev`.
+
+## Musique
+
+« Clockwork Castle Gambit » tourne en boucle sur tout le jeu (`public/assets/audio/clockwork-castle-gambit.mp3`,
+`setMusic` dans `src/sound.ts`), via le bus musique : le volume et la coupure du son (touche S) s'appliquent.
+Les bruitages restent générés par Web Audio. Le fichier fait 2,9 Mo : à terme, le déplacer dans le bucket S3
+(`mediaUrl('audio/…')`) comme les autres médias lourds.
 
 ## Conventions de code
 

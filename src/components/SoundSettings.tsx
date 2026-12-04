@@ -36,7 +36,7 @@ export function SoundSettingsForm() {
           </label>
         )
       })}
-      <span className="cartel-meta">Musique et bruitages générés par le jeu (Web Audio) : libres de droits.</span>
+      <span className="cartel-meta">Musique : « Clockwork Castle Gambit », en boucle. Bruitages générés par le jeu (Web Audio).</span>
     </fieldset>
   )
 }

@@ -106,6 +106,15 @@ export function Hud() {
   const togglePause = useGame((s) => s.togglePause)
   const toggleInventory = useGame((s) => s.toggleInventory)
   const mirror = useGame((s) => s.mirror)
+  const quizOpen = useGame((s) => s.quizDone.includes(s.current))
+  // une fois le quiz gagné, la consigne « répondez au colonel » n'a plus lieu d'être
+  const exit = view.hotspots.some((h) => h.kind === 'exit')
+  const hint =
+    view.host === 'colonel' && quizOpen
+      ? exit
+        ? 'Le colonel s’est écarté : la porte de sortie est ouverte. Cliquez dessus pour voir votre temps.'
+        : 'Le colonel s’est écarté : la porte est ouverte, la visite continue.'
+      : view.hint
 
   return (
     <>
@@ -125,7 +134,7 @@ export function Hud() {
 
       <div className="hud-tr">
         <div className="hint" role="status">
-          {view.hint}
+          {hint}
         </div>
         {mirror > 0 && (
           <div className="mirror-flag" role="status">

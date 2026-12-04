@@ -19,7 +19,9 @@ import {
   HOURGLASS_MS,
   ITEMS,
   OIL_COST,
+  OIL_DIM,
   OIL_FLASK,
+  OIL_WING,
   PRODUCTS,
   TOKENS_READ,
   TOKENS_SHORTCUT,
@@ -32,6 +34,7 @@ import {
 import { generateMuseum, randomSeed, type Museum } from './data/museum'
 import { QUIZ_PENALTY_MS, type SeenRoom } from './data/colonel'
 import type { Article, Hotspot, ItemId, Pickup, Station, StyleId, ViewId } from './data/views'
+import { EGGS, type EggId } from './data/eggs'
 import { emit } from './events'
 import { submitScore, type Submitted } from './leaderboard'
 import { computeScore } from './score'
@@ -142,6 +145,8 @@ const fresh = (museum: Museum = generateMuseum(randomSeed())) => ({
   hint: null as { room: ViewId; id: string } | null, // passage mis en évidence par l'indice
   // --- Grand Quiz du Colonel ---
   quizDone: [] as ViewId[], // salles dont le colonel a ouvert la porte (la sortie comprise)
+  // --- easter eggs ---
+  eggs: [] as EggId[],
 })
 
 interface GameState extends ReturnType<typeof fresh> {
@@ -182,6 +187,7 @@ interface GameState extends ReturnType<typeof fresh> {
   openQuizDoor: (room: ViewId) => void
   quizLost: () => void
 
+  findEgg: (id: EggId) => boolean
   passDoor: (h: Extract<Hotspot, { kind: 'go' }>) => DoorEffect
   requestHint: () => 'go' | 'back' | 'none' | 'blocked'
 }
@@ -217,7 +223,8 @@ export const useGame = create<GameState>()((set, get) => {
       history: [...history, current],
       visited: isNew ? [...visited, id] : visited,
       edges: addEdge ? [...edges, edge] : edges,
-      oil: nextOil,
+      // chaque nouvelle aile remplit un peu la lanterne (le sas a sa réserve d'huile)
+      oil: announce && seenStyles.length > 0 ? Math.min(100, nextOil + OIL_WING) : nextOil,
       overlay: null,
       clicks: s.clicks + 1,
       nav: s.nav + 1,
@@ -228,13 +235,16 @@ export const useGame = create<GameState>()((set, get) => {
       // changer d'aile rapporte des jetons (pas l'arrivée dans la toute première)
       tokens: announce && seenStyles.length > 0 ? s.tokens + TOKENS_WING : s.tokens,
     }))
-    if (announce && seenStyles.length > 0) toast(`+${TOKENS_WING} jetons : nouvelle aile`)
+    if (announce && seenStyles.length > 0) toast(`Nouvelle aile : +${TOKENS_WING} jetons, lanterne +${OIL_WING} %`)
     // courtes présentations des défis rencontrés dans cette salle (enchaînées si besoin)
     const doors = view.hotspots.some((h) => h.kind === 'go' && h.door !== undefined) ? introOnce('portes') : null
     const walls = view.walls.length > 0 ? introOnce('murs', doors ?? undefined) : null
     const intro = walls ?? doors
     if (intro) set({ overlay: intro })
+    // une fiole dans le sac se verse toute seule quand la lumière baisse : la lanterne ne s'éteint pas par oubli
+    if (get().oil < OIL_DIM && (get().inventory.huile ?? 0) > 0) get().consumeItem('huile')
     const g = get()
+    if (view.year === 2012 && view.order !== undefined && isNew) window.setTimeout(() => get().findEgg('maya'), 1500)
     emit({
       type: 'enter',
       view: id,
@@ -243,7 +253,7 @@ export const useGame = create<GameState>()((set, get) => {
       newWing: announce ? view.style : null,
       recentNew: g.recent.filter(Boolean).length,
     })
-    for (const level of [25, 10]) if (prevOil > level && nextOil <= level) emit({ type: 'oil', level })
+    for (const level of [25, 10]) if (prevOil > level && nextOil <= level && g.oil <= level) emit({ type: 'oil', level })
   }
 
   return {
@@ -355,6 +365,11 @@ export const useGame = create<GameState>()((set, get) => {
         patch.equipped = p.item
       }
       set(patch)
+      if (p.item === 'huile' && s.oil < OIL_DIM) {
+        get().consumeItem('huile')
+        emit({ type: 'pickup', item: p.item })
+        return
+      }
       toast(info.kind === 'weapon' ? `${info.name} équipé` : `${info.name} ajouté à l'inventaire`)
       emit({ type: 'pickup', item: p.item })
       if (info.kind === 'weapon') {
@@ -372,7 +387,7 @@ export const useGame = create<GameState>()((set, get) => {
       const inventory = { ...s.inventory, [id]: n - 1 }
       if (id === 'huile') {
         set({ inventory, oil: Math.min(100, s.oil + OIL_FLASK) })
-        toast('La lanterne brille de nouveau')
+        toast(s.oil < OIL_DIM ? 'Une fiole se verse dans la lanterne : elle brille de nouveau' : 'La lanterne brille de nouveau')
       }
     },
 
@@ -489,6 +504,17 @@ export const useGame = create<GameState>()((set, get) => {
       const s = get()
       if (stake <= 0 || s.tokens < stake) return false
       set({ tokens: s.tokens - stake, clicks: s.clicks + 1 })
+      return true
+    },
+
+    // ---------- Easter eggs : quelques jetons, une seule fois par partie ----------
+    findEgg: (id) => {
+      const s = get()
+      if (s.phase !== 'playing' || s.eggs.includes(id)) return false
+      const egg = EGGS[id]
+      set({ eggs: [...s.eggs, id], tokens: s.tokens + egg.reward })
+      toast(`Easter egg : ${egg.name} ! +${egg.reward} jeton${egg.reward > 1 ? 's' : ''}`)
+      emit({ type: 'egg', id })
       return true
     },
 
