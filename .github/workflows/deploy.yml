@@ -1,11 +1,11 @@
 # CI/CD : build + déploiement sur vm-web.
-#   main                  → prod     https://jalapeville.on.esiea.cloud
-#   feat/init-vite-museum → pré-prod http://94.143.228.138:37194
+#   main    → prod     https://jalapeville.on.esiea.cloud
+#   preprod → pré-prod http://94.143.228.138:37194
 name: Deploy
 
 on:
   push:
-    branches: [main, feat/init-vite-museum]
+    branches: [main, preprod]
   workflow_dispatch:
 
 concurrency:
@@ -49,7 +49,12 @@ jobs:
             -e "ssh -p ${{ secrets.DEPLOY_PORT }}" \
             ./ "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:/srv/jalapeville/$TARGET/"
 
+      # Les secrets de l'app passent par l'entrée standard de ssh (jamais dans la ligne de commande ni les logs),
+      # au format KEY=valeur ; remote-deploy.sh les écrit dans /etc/jalapeville/<env>.secrets.env.
       - name: Migrate, restart, publish
+        env:
+          ESIEA_LLM_KEY: ${{ secrets.ESIEA_LLM_KEY }}
         run: |
-          ssh -p "${{ secrets.DEPLOY_PORT }}" "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
-            "bash /srv/jalapeville/$TARGET/deploy/remote-deploy.sh $TARGET"
+          printf 'ESIEA_LLM_KEY=%s\n' "$ESIEA_LLM_KEY" |
+            ssh -p "${{ secrets.DEPLOY_PORT }}" "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+              "bash /srv/jalapeville/$TARGET/deploy/remote-deploy.sh $TARGET"

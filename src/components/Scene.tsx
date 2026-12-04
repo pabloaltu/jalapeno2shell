@@ -81,7 +81,7 @@ export function Scene() {
   const equipped = useGame((s) => s.equipped)
   const taken = useGame((s) => s.taken)
   const goTo = useGame((s) => s.goTo)
-  const finish = useGame((s) => s.finish)
+  const requestExit = useGame((s) => s.requestExit) // la sortie est gardée par le Sphinx
   const openCartel = useGame((s) => s.openCartel)
   const pickUp = useGame((s) => s.pickUp)
   const shoot = useGame((s) => s.shoot)
@@ -191,7 +191,7 @@ export function Scene() {
   const activate = (h: Hotspot) => {
     if (h.kind === 'go' && h.door !== undefined) passDoor(h)
     else if (h.kind === 'go') goTo(h.to)
-    else if (h.kind === 'exit') finish()
+    else if (h.kind === 'exit') requestExit()
     else openCartel(h.article)
   }
 
