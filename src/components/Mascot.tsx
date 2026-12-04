@@ -46,8 +46,7 @@ function useReactions() {
           break
         }
         case 'pickup':
-          if (e.item === 'laser') say(pick(LINES.laser), { priority: 'high', mood: 'cheer' })
-          if (e.item === 'plasma') say(pick(LINES.plasma), { priority: 'high', mood: 'cheer' })
+          if (LINES.weapon[e.item]) say(LINES.weapon[e.item], { priority: 'high', mood: 'cheer' })
           break
         case 'shot':
           if (e.outcome === 'decoy') say(pick(LINES.decoy), { priority: decoys++ === 0 ? 'high' : 'low', mood: 'worry' })

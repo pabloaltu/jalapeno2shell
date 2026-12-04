@@ -3,6 +3,29 @@ import { Pixel } from './Pixel'
 
 // Sprites pixel-art des objets (palette commune dans Pixel.tsx).
 const SPRITES: Record<ItemId, string[]> = {
+  // canon à droite, crosse en bois à gauche
+  pompe: [
+    '..................',
+    '...GGGGGGGGGGGGGGG',
+    'GG.GWWWWWWWWWWWWWG',
+    'GOGGgggggggggggggG',
+    'GOOOGGGOOOOOGGGGG.',
+    'GOOOOG.GOOOOG.....',
+    'GOOOG.............',
+    'GGGG..............',
+  ],
+  // tube rouge chargé d'un jalapeño
+  piment: [
+    '..............cC.',
+    '.GGGGGGGGGGG.ccc.',
+    'GRRRRRRRRRRRGcccc',
+    'GRrRRrRRrRRRGcccc',
+    'GRRRRRRRRRRRG.cc.',
+    '.GGGGOOGGGGGG....',
+    '....GOOG.........',
+    '...GOOG..........',
+    '...GGGG..........',
+  ],
   laser: [
     '..............',
     '..GGGGGGGGGG..',

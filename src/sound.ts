@@ -153,6 +153,18 @@ const SFX = {
     noise({ d: 0.25, v: 0.08, f: 900, q: 6 })
   },
   laser: () => tone({ f: 1400, f2: 260, d: 0.13, v: 0.12 }),
+  shotgun: () => {
+    noise({ d: 0.22, v: 0.45, f: 700, filter: 'lowpass' })
+    tone({ f: 140, f2: 55, type: 'square', d: 0.18, v: 0.12 })
+  },
+  pepper: () => {
+    tone({ f: 260, f2: 520, type: 'triangle', d: 0.08, v: 0.15 })
+    noise({ t: 0.06, d: 0.2, v: 0.25, f: 1200 })
+  },
+  reload: () => {
+    noise({ d: 0.04, v: 0.25, f: 2500 })
+    noise({ t: 0.12, d: 0.05, v: 0.3, f: 1800 })
+  },
   plasma: () => {
     tone({ f: 420, f2: 70, type: 'sawtooth', d: 0.32, v: 0.16 })
     noise({ d: 0.25, v: 0.12, f: 600 })
