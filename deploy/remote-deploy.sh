@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Lancé sur vm-web par la CI après l'envoi du code dans /srv/jalapeville/<env>.
-#   bash deploy/remote-deploy.sh prod|preprod
+#   printf 'KEY=valeur\n' | bash deploy/remote-deploy.sh prod|preprod
+# 0. secrets reçus sur l'entrée standard (une ligne KEY=valeur par secret GitHub)
+#    → /etc/jalapeville/<env>.secrets.env, lu par systemd (EnvironmentFile=-…secrets.env)
 # 1. dépendances de prod  2. migrations MySQL  3. redémarrage de l'API  4. publication du front
 set -euo pipefail
 
@@ -12,6 +14,14 @@ case "$ENV" in
 esac
 APP=/srv/jalapeville/$ENV
 cd "$APP"
+
+if [ ! -t 0 ]; then
+  SECRETS=$(grep -E '^[A-Z_][A-Z0-9_]*=.' || true) # lignes vides ignorées (secret GitHub absent)
+  if [ -n "$SECRETS" ]; then
+    echo "==> [$ENV] secrets : $(printf '%s\n' "$SECRETS" | cut -d= -f1 | paste -sd' ')"
+    printf '%s\n' "$SECRETS" | sudo install -m 640 -o root -g esiea /dev/stdin "/etc/jalapeville/$ENV.secrets.env"
+  fi
+fi
 
 echo "==> [$ENV] dépendances"
 npm ci --omit=dev --no-audit --no-fund

@@ -5,11 +5,12 @@ Bienvenue au musée de Jalapeville.
 | Branche | Environnement | URL |
 |---|---|---|
 | `main` | prod | https://jalapeville.on.esiea.cloud |
-| `feat/init-vite-museum` | pré-prod | http://94.143.228.138:37194 |
+| `preprod` | pré-prod | http://94.143.228.138:37194 |
 
 Chaque push sur une de ces branches lance `.github/workflows/deploy.yml` : lint, build,
 envoi du code sur vm-web, migrations MySQL, redémarrage de l'API, publication du front.
-Pour passer en prod : pull request de `feat/init-vite-museum` vers `main`.
+Pour passer en prod : pull request de `preprod` vers `main`.
+Les branches de fonctionnalités se mergent d'abord dans `preprod`.
 
 ## Développement local
 
@@ -49,3 +50,21 @@ Ajouter des fichiers :
   (même chose avec `prod/` pour la prod).
 
 Formats servis : png, jpg, gif, webp, avif, svg, ico, mp3, ogg, wav, m4a, mp4, webm, woff2.
+
+## Page de garde et Sphinx
+
+- La **page de garde** (`CoverScreen` dans `src/components/Screens.tsx`) s'affiche avant la saisie du nom ;
+  ses textes sont dans `src/data/cover.ts`. Le bouton « Règles » de l'accueil la rouvre.
+- Le **Sphinx**, père de Jalapeño, garde la porte de la salle « Sortie » : il pose une question sur la visite
+  (`src/data/sphinx.ts`), le joueur répond en texte libre, et **une IA juge si la réponse est concevable**.
+  Réponse refusée : +5 s et nouvelle question. Le chronomètre est arrêté pendant la rencontre.
+- Le jugement se fait côté serveur (`server/sphinx.ts`, route `POST /api/sphinx`) avec le LLM d'esiea.cloud
+  (modèle `gemma4`, hébergé dans l'école). La clé est le secret GitHub `ESIEA_LLM_KEY` : la CI la dépose
+  dans `/etc/jalapeville/<env>.secrets.env` à chaque déploiement. Elle ne doit jamais être mise dans le front.
+  Sans clé ou si l'IA est muette, le jeu juge lui-même par mots-clés (`localJudge`) : la sortie n'est jamais bloquée.
+- Pour tester en local : renseigner `ESIEA_LLM_KEY` dans `.env` (demander la clé à l'équipe),
+  puis `npm run server` et `npm run dev`.
+
+## Conventions de code
+
+Voir [`AGENTS.md`](AGENTS.md) (lu aussi par les agents IA : Claude Code, Codex, Cursor…).
