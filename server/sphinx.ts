@@ -1,6 +1,9 @@
-// Le Sphinx juge la réponse du joueur avec l'API Anthropic.
+// Le Sphinx juge la réponse du joueur avec le LLM d'esiea.cloud (API compatible OpenAI).
 //   POST /api/sphinx { question: SphinxQuestion, answer: string } → { accepted, comment, source: 'ia' }
-// Variables : ANTHROPIC_API_KEY (obligatoire pour le jugement IA), SPHINX_MODEL (défaut ci-dessous).
+// Variables : ESIEA_LLM_KEY (obligatoire pour le jugement IA, secret GitHub déposé par la CI),
+//             LLM_BASE_URL (défaut https://llm.esiea.cloud/v1), SPHINX_MODEL (défaut gemma4).
+// gemma4 tourne dans l'école : les réponses des joueurs ne sortent pas d'esiea.cloud.
+// Limites de la clé : 2 requêtes simultanées, budget mensuel plafonné (voir la console).
 // Sans clé ou en cas d'erreur, l'API répond 503 et le jeu bascule sur un jugement local simplifié.
 // Le client n'envoie que l'identifiant de la question : la « bonne réponse » reste côté serveur.
 
@@ -8,10 +11,11 @@ import { ANSWER_MAX, ANSWER_MIN, questionReference, questionText, type SphinxQue
 import { EVENTS } from '../src/data/events.ts'
 import { WING_LIST } from '../src/data/wings.ts'
 
-const MODEL = process.env.SPHINX_MODEL ?? 'claude-haiku-5-5'
+const BASE_URL = (process.env.LLM_BASE_URL ?? 'https://llm.esiea.cloud/v1').replace(/\/+$/, '')
+const MODEL = process.env.SPHINX_MODEL ?? 'gemma4'
 const TIMEOUT_MS = 15_000
 
-export const sphinxEnabled = () => Boolean(process.env.ANTHROPIC_API_KEY)
+export const sphinxEnabled = () => Boolean(process.env.ESIEA_LLM_KEY)
 
 /** Valide la forme de la question reçue (jamais de confiance au client). */
 export function parseQuestion(v: unknown): SphinxQuestion | null {
@@ -38,15 +42,19 @@ Tu juges la réponse d'un joueur à ta question sur sa visite. Sois bienveillant
 Réponds UNIQUEMENT par un objet JSON, sans texte autour : {"accepted": true|false, "comment": "..."}
 « comment » : une ou deux phrases en français, tutoiement, ton de Sphinx solennel mais malicieux, 200 caractères maximum.`
 
+type ChatResponse = { choices?: { message?: { content?: string | null } }[] }
+
 export async function judge(q: SphinxQuestion, answer: string): Promise<{ accepted: boolean; comment: string }> {
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
+  const res = await fetch(`${BASE_URL}/chat/completions`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY ?? '', 'anthropic-version': '2023-06-01' },
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.ESIEA_LLM_KEY ?? ''}` },
     body: JSON.stringify({
       model: MODEL,
-      max_tokens: 300,
-      system: SYSTEM,
+      max_tokens: 200,
+      temperature: 0.3,
+      reasoning_effort: 'none', // pas de réflexion : réponse rapide, et elle ne mange pas les max_tokens
       messages: [
+        { role: 'system', content: SYSTEM },
         {
           role: 'user',
           content: `<question>${questionText(q)}</question>\n<reference>${questionReference(q)}</reference>\n<reponse>${answer}</reponse>`,
@@ -55,10 +63,11 @@ export async function judge(q: SphinxQuestion, answer: string): Promise<{ accept
     }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   })
-  if (!res.ok) throw new Error(`Anthropic ${res.status}`)
-  const data = (await res.json()) as { content?: { type: string; text?: string }[] }
-  const text = (data.content ?? []).map((b) => (b.type === 'text' ? (b.text ?? '') : '')).join('')
-  const json = text.match(/\{[\s\S]*\}/)?.[0]
+  // 429 : plus de 2 requêtes simultanées sur la clé ; 400 : budget dépassé ; 503 : modèle indisponible
+  if (!res.ok) throw new Error(`LLM ${res.status} ${(await res.text()).slice(0, 200)}`)
+  const data = (await res.json()) as ChatResponse
+  const text = data.choices?.[0]?.message?.content ?? ''
+  const json = text.match(/\{[\s\S]*\}/)?.[0] // le modèle entoure parfois le JSON de ```json
   if (!json) throw new Error('Réponse du juge illisible')
   const out = JSON.parse(json) as { accepted?: unknown; comment?: unknown }
   if (typeof out.accepted !== 'boolean') throw new Error('Verdict manquant')
