@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import assisUrl from '../assets/mascot/jalo-assis.png'
+import croupierUrl from '../assets/mascot/jalo-croupier.png'
 import marcheUrl from '../assets/mascot/jalo-marche.png'
 import parleUrl from '../assets/mascot/jalo-parle.png'
 import portraitUrl from '../assets/mascot/jalo-portrait.png'
@@ -15,7 +16,9 @@ import { useBlink } from './useBlink'
 //   marche  : en marche, au garde-à-vous
 //   assis   : à son bureau (l'image 3 a les yeux fermés : il dort)
 //   portrait: tête parlante du dialogue (52 × 50)
+//   croupier: bras ouverts derrière la table de blackjack
 const SHEETS = {
+  croupier: { url: croupierUrl, w: 80, h: 80 },
   parle: { url: parleUrl, w: 80, h: 80 },
   marche: { url: marcheUrl, w: 80, h: 80 },
   assis: { url: assisUrl, w: 80, h: 80 },
@@ -56,16 +59,20 @@ const WALK_MS = 4200
 /**
  * Le général dans le décor (comme dans le prototype) :
  * - « greet » : dans le hall, il arrive du fond en marchant puis interpelle le visiteur ;
- * - « desk » : dans les grandes salles vidées, il est assis à son bureau.
- * Un clic ouvre le dialogue. Ses remarques importantes s'affichent dans sa bulle.
+ * - « desk » : dans les grandes salles vidées, il est assis à son bureau ;
+ * - « croupier » : derrière la table de blackjack, il tient la banque.
+ * Un clic ouvre le dialogue (ou la table). Ses remarques s'affichent dans sa bulle.
  */
-export function JaloStage({ host }: { host: 'greet' | 'desk' }) {
+export function JaloStage({ host }: { host: 'greet' | 'desk' | 'croupier' }) {
   const firstVisit = useGame((s) => !s.visits[s.current])
   const [arrived, setArrived] = useState(() => host !== 'greet' || !firstVisit || reducedMotion())
   const bubble = useMascot((s) => s.bubble)
   const talk = useMascot((s) => s.talk)
   const menu = useMascot((s) => s.menu)
   const openMenu = useMascot((s) => s.openMenu)
+  const table = useGame((s) => s.museum.views[s.current].stations.find((st) => st.kind === 'blackjack'))
+  const atTable = useGame((s) => s.overlay?.type === 'blackjack')
+  const openStation = useGame((s) => s.openStation)
 
   useEffect(() => {
     if (arrived) return
@@ -74,7 +81,29 @@ export function JaloStage({ host }: { host: 'greet' | 'desk' }) {
   }, [arrived])
 
   const script = () => (host === 'greet' ? [...LINES.greet] : [...pick(LINES.desk), wingIntel()])
-  const text = bubble?.text ?? (host === 'greet' ? LINES.greetBark : LINES.deskBark)
+  const text = bubble?.text ?? (host === 'greet' ? LINES.greetBark : host === 'desk' ? LINES.deskBark : 'Une partie, soldat ?')
+
+  if (host === 'croupier') {
+    // le bas du corps est caché par la table : on ne montre que ce qui dépasse
+    return (
+      <div className="jalo-host jalo-croupier">
+        <button
+          type="button"
+          className="jhot"
+          aria-label="Le général Jalo, croupier : jouer au blackjack"
+          onClick={(e) => {
+            e.stopPropagation()
+            if (table) openStation(table.id, 'blackjack')
+          }}
+        >
+          <span className="croupier-clip">
+            <JaloSprite sheet="croupier" scale={3} play duration={0.9} />
+          </span>
+        </button>
+        {(talk || atTable) && !menu && <div className={`jalo-say${text.length > 28 ? ' long' : ''}`}>{text}</div>}
+      </div>
+    )
+  }
 
   if (!arrived) {
     return (

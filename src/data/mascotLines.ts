@@ -50,6 +50,7 @@ export const LINES = {
   buy: ['Bonne affaire, soldat.', 'Le marchand te remercie. Moi aussi, j’aime les jetons.'],
   slotBig: ['Par ma cocarde ! Mais souviens-toi : à la longue, la maison gagne toujours un peu.'],
   slotStreak: ['Trois pertes d’affilée. La maison garde environ 3,5 % de chaque mise. Une pause, peut-être ?'],
+  tableStreak: ['Trois mains perdues d’affilée, soldat. Même un général sait battre en retraite. Une pause ?'],
   idle: ['On dirait que tu cherches la sortie. Veux-tu un indice ?'],
   loop: ['Tu tournes en rond, soldat. Un indice pour retrouver le chemin principal ?'],
   hintGo: ['Suis le cadre vert : c’est le chemin principal.', 'Par là, soldat ! Le passage en vert.'],

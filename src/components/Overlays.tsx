@@ -6,6 +6,7 @@ import { STYLES, WING_LIST } from '../data/wings'
 import { fetchBoard, formatTime, type Board, type Entry, type Ranking } from '../leaderboard'
 import { SCORE_RULES } from '../score'
 import { edgeKey, useGame } from '../store'
+import { BlackjackTable } from './Blackjack'
 import { MascotSettingsForm } from './MascotSettings'
 import { SoundSettingsForm } from './SoundSettings'
 import { ItemIcon } from './ItemIcon'
@@ -635,6 +636,8 @@ export function Overlays() {
       return <ShopDialog station={overlay.station} />
     case 'slot':
       return <SlotDialog />
+    case 'blackjack':
+      return <BlackjackTable />
   }
 }
 
