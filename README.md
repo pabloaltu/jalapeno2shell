@@ -59,6 +59,10 @@ Formats servis : png, jpg, gif, webp, avif, svg, ico, mp3, ogg, wav, m4a, mp4, w
   affichées dans la fiche de la salle (`CartelChapters`, `src/components/Overlays.tsx`).
   Déjà envoyées dans `preprod/musee/` ; avant la mise en prod, envoyer aussi dans `prod/` :
   `rclone copy esiea:jalapeville-media/preprod/musee esiea:jalapeville-media/prod/musee --progress`.
+- Les images sont dessinées par code (`contenu/generateur_images/`, Python + Pillow, polices DejaVu) :
+  une scène par image (`@S('41.1', fond, paragraphes, légende)` dans `s1.py`…`s5.py`). Pour en refaire quelques-unes :
+  `python3 rendu_cible.py s5 ../rendu 41.1:2046:1:41-2046-un-robot-autonome-sur-mars`, puis
+  `rclone copy ../rendu esiea:jalapeville-media/preprod/musee/images/` (et `prod/` à la mise en prod).
 
 ## Page de garde et colonel
 
