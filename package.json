@@ -5,13 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "server": "node server/index.ts",
+    "server": "node --env-file-if-exists=.env server/index.ts",
+    "migrate": "node --env-file-if-exists=.env server/migrate.ts",
     "build": "tsc -b && vite build",
-    "start": "npm run build && node server/index.ts",
+    "start": "npm run build && node --env-file-if-exists=.env server/index.ts",
     "lint": "oxlint",
     "preview": "vite preview"
   },
   "dependencies": {
+    "mysql2": "^3.26.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.0"
