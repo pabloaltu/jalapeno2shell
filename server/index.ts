@@ -211,7 +211,7 @@ const server = createServer((req, res) => {
 })
 
 server.listen(PORT, () => {
-  const c = dbConfig()
+  const { password: _pw, ssl: _ssl, ...c } = dbConfig()
   console.log(`Classement : http://localhost:${PORT}/api/scores (MySQL ${c.user}@${c.host}:${c.port}/${c.database})`)
 })
 
