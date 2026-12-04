@@ -72,7 +72,7 @@ export interface View {
   template: TemplateId
   style: StyleId
   year?: number
-  tag: string // « RUINES · 2006 »
+  tag: string // « MUSÉE · 2006 »
   title: string
   hint: string
   image: string

@@ -18,7 +18,7 @@ import { EVENTS } from './events'
 import { DOOR_CYCLE_MS, DOOR_ORDER } from './doors'
 import { ARCADE_SPOT, FLOOR, MERCHANT_BAKED, SLOTS, SLOT_BAKED, THEME_SLOTS, WALLS, type Rel } from './templates'
 import type { Article, Hotspot, ItemId, Pickup, Station, StyleId, TemplateId, View, ViewId, Wall, WingId } from './views'
-import { WING_LIST } from './wings'
+import { ARCADE_WING, FIRST_WING, LAST_WING, WING_LIST } from './wings'
 
 export interface Museum {
   seed: number
@@ -116,7 +116,7 @@ function mainSpecs(): MainSpec[] {
         tag: `${w.name.toUpperCase()} · ${year}`,
         title: ev ? ev.short : `L'an ${year}`,
         article: ev
-          ? { year, title: ev.title, meta: `${w.name} · ${year}`, text: ev.text, kind: w.id === 'futur' ? 'fiction' : 'prospective' }
+          ? { year, title: ev.title, meta: `${w.name} · ${year}`, text: ev.text, kind: w.id === LAST_WING ? 'fiction' : 'prospective' }
           : { year, title: `Fiche ${year}`, meta: `${w.name} · ${year}`, text: 'Le contenu de cette année sera ajouté prochainement.', kind: 'placeholder' },
       })
     }
@@ -347,8 +347,8 @@ function decorate(all: Placed[], shuffle: <T>(a: T[]) => T[], rnd: () => number)
       p.stations.push({ id: `${p.id}:machine`, kind: 'slot', rect: SLOT_BAKED.rect, baked: true, extra: { rect: SLOT_BAKED.lever, label: 'Tirer le levier' } })
   }
 
-  // Une borne d'arcade casse-briques (défi Capgemini « Casse-site ») dans l'aile du Musée (2016–2026).
-  const arcade = shuffle(mains.filter((p) => p.style === 'musee' && p.walls.length === 0 && ARCADE_SPOT[p.template] && !used.has(p.id)))[0]
+  // Une borne d'arcade casse-briques (défi Capgemini « Casse-site ») dans l'aile 2016–2026.
+  const arcade = shuffle(mains.filter((p) => p.style === ARCADE_WING && p.walls.length === 0 && ARCADE_SPOT[p.template] && !used.has(p.id)))[0]
   if (arcade) {
     used.add(arcade.id)
     arcade.stations.push({ id: `${arcade.id}:arcade`, kind: 'arcade', rect: ARCADE_SPOT[arcade.template]! })
@@ -378,13 +378,14 @@ const DOORS_PER_WING = 2
 // ---------- Construction des vues ----------
 const LABELS: Record<Rel, string> = { F: 'Avancer', R: 'Tourner à droite', L: 'Tourner à gauche' }
 
-// Thème des décors : celui de l'aile ; le sas annonce l'aile suivante ; entrée au musée, sortie dans le futur.
+// Thème des décors : celui de l'aile ; le sas annonce l'aile suivante ; l'entrée et la sortie
+// prennent ceux de la première et de la dernière aile.
 function themeOf(p: Placed): WingId {
   if (p.style !== 'passage') return p.style
-  if (p.id === 'entree') return 'musee'
-  if (p.id === 'sortie') return 'futur'
+  if (p.id === 'entree') return FIRST_WING
+  if (p.id === 'sortie') return LAST_WING
   const next = WING_LIST.find((w) => p.id.endsWith(`-${w.id}`))
-  return next?.id ?? 'musee'
+  return next?.id ?? FIRST_WING
 }
 
 function toView(p: Placed): View {

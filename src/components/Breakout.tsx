@@ -2,13 +2,13 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'rea
 import { EVENTS } from '../data/events'
 import { ARCADE_CLEAR_MS, ARCADE_CLEAR_TOKENS, TOKENS_BRICK } from '../data/items'
 import { PAL, SYMBOL_SPRITES } from '../data/sprites'
-import { WING_LIST } from '../data/wings'
+import { LAST_WING, WING_LIST } from '../data/wings'
 import { sfx } from '../sound'
 import { useGame } from '../store'
 
 // « Casse-site » (défi Capgemini) : un casse-briques détourné. Le mur à casser est la frise
 // du musée (une brique par année, 2006 → 2046), la raquette est le bouton « Faire demi-tour »
-// du site et la balle est un jeton. Le futur (aile Futur) résiste : deux coups par brique.
+// du site et la balle est un jeton. La dernière aile (2037–2046) résiste : deux coups par brique.
 
 const W = 960
 const H = 600
@@ -75,7 +75,7 @@ function buildBricks(): Brick[] {
         x: LEFT + offset + i * (BW + GAP),
         y: TOP + row * (BH + GAP),
         year,
-        hp: wing.id === 'futur' ? 2 : 1,
+        hp: wing.id === LAST_WING ? 2 : 1,
         color: wing.accent,
         power,
       })

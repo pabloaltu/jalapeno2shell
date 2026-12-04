@@ -10,51 +10,52 @@ export interface StyleInfo {
 }
 
 // Quatre ailes chronologiques, chacune avec son thème de décors (dossier public/assets/views/<id>) :
-// des ruines du passé au futur, en passant par le musée classique et la galerie moderne.
+// le musée classique, la galerie moderne, le futur… puis ce qu'il en restera, les ruines.
+// L'ordre de cette liste fixe l'ordre de visite (et donc les années de chaque aile).
 export const WING_LIST: ReadonlyArray<StyleInfo & { id: WingId; startYear: number }> = [
-  {
-    id: 'ruines',
-    name: 'Ruines',
-    range: '2006–2015',
-    tone: 'Smartphone, réseaux sociaux, cloud : les vestiges du web 2.0',
-    startYear: 2006,
-    accent: '#8fae5a', // mousse sur la pierre
-    filter: 'none',
-  },
   {
     id: 'musee',
     name: 'Musée',
-    range: '2016–2026',
-    tone: 'IA générative, VE, ARN messager',
-    startYear: 2016,
+    range: '2006–2015',
+    tone: 'Smartphone, réseaux sociaux, cloud',
+    startYear: 2006,
     accent: '#c0303a', // velours rouge
     filter: 'none',
   },
   {
     id: 'moderne',
     name: 'Moderne',
-    range: '2027–2036',
-    tone: 'Prospective crédible',
-    startYear: 2027,
+    range: '2016–2026',
+    tone: 'IA générative, VE, ARN messager',
+    startYear: 2016,
     accent: '#d49a5a', // parquet de la galerie
     filter: 'none',
   },
   {
     id: 'futur',
     name: 'Futur',
-    range: '2037–2046',
-    tone: 'Fiction assumée et signalée comme telle',
-    startYear: 2037,
+    range: '2027–2036',
+    tone: 'Prospective crédible',
+    startYear: 2027,
     accent: '#4fe3d8', // néons
+    filter: 'none',
+  },
+  {
+    id: 'ruines',
+    name: 'Ruines',
+    range: '2037–2046',
+    tone: 'Fiction assumée : le musée, longtemps après',
+    startYear: 2037,
+    accent: '#8fae5a', // mousse sur la pierre
     filter: 'none',
   },
 ]
 
 export const STYLES: Record<StyleId, StyleInfo> = {
-  ruines: WING_LIST[0],
-  musee: WING_LIST[1],
-  moderne: WING_LIST[2],
-  futur: WING_LIST[3],
+  musee: WING_LIST[0],
+  moderne: WING_LIST[1],
+  futur: WING_LIST[2],
+  ruines: WING_LIST[3],
   passage: {
     id: 'passage',
     name: 'Sas du temps',
@@ -64,3 +65,9 @@ export const STYLES: Record<StyleId, StyleInfo> = {
     filter: 'grayscale(0.85) brightness(1.08) contrast(1.05)',
   },
 }
+
+/** Première et dernière aile de la visite (décors de l'entrée et de la sortie, aile de fiction). */
+export const FIRST_WING = WING_LIST[0].id
+export const LAST_WING = WING_LIST[WING_LIST.length - 1].id
+/** Aile 2016–2026, celle de la borne d'arcade. */
+export const ARCADE_WING = WING_LIST.find((w) => w.startYear === 2016)!.id
