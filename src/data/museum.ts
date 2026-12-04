@@ -123,7 +123,7 @@ function mainSpecs(): MainSpec[] {
         tag: `${w.name.toUpperCase()} · ${year}`,
         title: ev ? ev.short : `L'an ${year}`,
         article: ev
-          ? { year, title: ev.title, meta: `${w.name} · ${year}`, text: ev.text, kind: w.id === LAST_WING ? 'fiction' : 'prospective' }
+          ? { year, title: ev.title, meta: `${w.name} · ${year}`, text: ev.text, kind: ev.chapters.every((c) => c.kind === 'reel') ? 'reel' : 'anticipation', chapters: ev.chapters }
           : { year, title: `Fiche ${year}`, meta: `${w.name} · ${year}`, text: 'Le contenu de cette année sera ajouté prochainement.', kind: 'placeholder' },
       })
     }
