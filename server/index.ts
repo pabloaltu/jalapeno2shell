@@ -8,6 +8,7 @@
 //   GET  /api/media/<chemin>                  → fichier du bucket S3 (voir server/media.ts)
 //   GET  /api/scores?by=score|time&limit=10   → { entries, total }
 //   POST /api/scores { name, ms, rooms, clicks, tokens, doors, seed? } → { id, rank, total, score }
+//   POST /api/sphinx { question, answer }   → { accepted, comment }  (juge IA, voir server/sphinx.ts)
 //
 // Le score est recalculé ici : le client n'envoie que les mesures de la partie.
 
@@ -20,6 +21,7 @@ import { computeScore } from '../src/score.ts'
 import { createPool, dbConfig } from './db.ts'
 import { mediaEnabled, serveMedia } from './media.ts'
 import { migrate } from './migrate.ts'
+import { judge, parseAnswer, parseQuestion, sphinxEnabled } from './sphinx.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const PORT = Number(process.env.PORT ?? 8787)
@@ -80,14 +82,16 @@ function parseRun(body: unknown): Run | string {
 // ---------- Limitation du débit (par adresse, en mémoire) ----------
 const WINDOW_MS = 60_000
 const MAX_POSTS = 10
+const MAX_SPHINX = 12 // réponses jugées par minute et par adresse (chaque appel coûte un appel d'IA)
 const hits = new Map<string, number[]>()
-function limited(ip: string) {
+function limited(ip: string, bucket = 'scores', max = MAX_POSTS) {
   const now = Date.now()
-  const list = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS)
+  const k = `${bucket}:${ip}`
+  const list = (hits.get(k) ?? []).filter((t) => now - t < WINDOW_MS)
   list.push(now)
-  hits.set(ip, list)
+  hits.set(k, list)
   if (hits.size > 10_000) hits.clear() // garde-fou mémoire
-  return list.length > MAX_POSTS
+  return list.length > max
 }
 
 // ---------- HTTP ----------
@@ -126,11 +130,40 @@ function readBody(req: IncomingMessage): Promise<unknown> {
 type Row = RowDataPacket & { id: number; name: string; ms: number; rooms: number; clicks: number; tokens: number; doors: number; score: number; created_at: number }
 const publicEntry = (r: Row, rank: number) => ({ id: r.id, rank, name: r.name, ms: r.ms, rooms: r.rooms, clicks: r.clicks, tokens: r.tokens, doors: r.doors, score: r.score, at: Number(r.created_at) })
 
+// Le Sphinx : la réponse libre du joueur est jugée par l'IA. 503 → le jeu juge lui-même, en plus simple.
+async function sphinx(req: IncomingMessage, res: ServerResponse) {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST')
+    return send(res, 405, { error: 'Méthode non permise' })
+  }
+  if (!sphinxEnabled()) return send(res, 503, { error: 'Juge IA non configuré (ANTHROPIC_API_KEY)' })
+  if (limited(req.socket.remoteAddress ?? '?', 'sphinx', MAX_SPHINX)) return send(res, 429, { error: 'Le Sphinx a besoin de souffler, réessayez dans une minute' })
+  if (!(req.headers['content-type'] ?? '').includes('application/json')) return send(res, 415, { error: 'JSON attendu' })
+  let body: unknown
+  try {
+    body = await readBody(req)
+  } catch (e) {
+    return send(res, (e as Error).message === 'too-large' ? 413 : 400, { error: 'Corps invalide' })
+  }
+  const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
+  const question = parseQuestion(b.question)
+  const answer = parseAnswer(b.answer)
+  if (!question) return send(res, 400, { error: 'Question invalide' })
+  if (!answer) return send(res, 400, { error: 'Réponse trop courte' })
+  try {
+    return send(res, 200, { ...(await judge(question, answer)), source: 'ia' })
+  } catch (e) {
+    console.error('[sphinx]', (e as Error).message)
+    return send(res, 503, { error: 'Le Sphinx est muet' })
+  }
+}
+
 async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
   if (url.pathname === '/api/health') {
     await db.query('SELECT 1')
-    return send(res, 200, { ok: true, media: mediaEnabled() })
+    return send(res, 200, { ok: true, media: mediaEnabled(), sphinx: sphinxEnabled() })
   }
+  if (url.pathname === '/api/sphinx') return sphinx(req, res)
   if (url.pathname.startsWith('/api/media/')) return serveMedia(req, res, url.pathname.slice('/api/media/'.length))
   if (url.pathname !== '/api/scores') return send(res, 404, { error: 'Introuvable' })
 
