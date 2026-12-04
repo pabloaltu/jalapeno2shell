@@ -133,10 +133,10 @@ function mainSpecs(): MainSpec[] {
     style: 'passage',
     tag: 'SORTIE',
     title: 'La sortie du musée',
-    hint: 'La sortie est devant vous. Cliquez sur la porte pour terminer.',
+    hint: 'La sortie est devant vous, mais le Sphinx en garde la porte. Cliquez dessus pour répondre à sa question.',
     fixed: 'porte',
     exit: true,
-    article: info(LAST_YEAR, 'Merci de votre visite', 'Sortie', 'Vous avez traversé quarante ans d’innovation. Franchissez la porte pour voir votre temps.'),
+    article: info(LAST_YEAR, 'Merci de votre visite', 'Sortie', 'Vous avez traversé quarante ans d’innovation. Le Sphinx, père de Jalapeño, garde la porte : répondez-lui pour voir votre temps.'),
   })
   return list
 }
@@ -421,7 +421,7 @@ function toView(p: Placed): View {
     const label = (p.template === 'porte' || p.template === 'echoppe' || p.template === 'blackjack') && rel === 'F' ? 'Ouvrir la porte' : LABELS[rel]
     hotspots.push(
       to === 'EXIT'
-        ? { id: rel, kind: 'exit', label: 'Sortir du musée', aria: 'Sortir du musée', icon: slot.icon, rect: slot.rect }
+        ? { id: rel, kind: 'exit', label: 'Face au Sphinx', aria: 'Sortir du musée : le Sphinx garde la porte', icon: slot.icon, rect: slot.rect }
         : { id: rel, kind: 'go', to, label, aria: label, icon: slot.icon, rect: slot.rect, door: p.doors[rel] },
     )
   })

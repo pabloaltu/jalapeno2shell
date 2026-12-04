@@ -30,6 +30,7 @@ import {
   type ProductId,
 } from './data/items'
 import { generateMuseum, randomSeed, type Museum } from './data/museum'
+import { SPHINX_PENALTY_MS, pickQuestion, questionKey, type SeenRoom, type SphinxQuestion } from './data/sphinx'
 import type { Article, Hotspot, ItemId, Pickup, Station, StyleId, ViewId } from './data/views'
 import { emit } from './events'
 import { submitScore, type Submitted } from './leaderboard'
@@ -45,10 +46,11 @@ export type Overlay =
   | { type: 'blackjack'; station: string }
   | { type: 'quiz'; room: ViewId }
   | { type: 'leaderboard'; highlight?: number }
+  | { type: 'sphinx' } // le gardien de la sortie : question sur la visite
   | { type: 'cartel'; article: Article }
   | null
 
-export type Phase = 'start' | 'playing' | 'finished'
+export type Phase = 'cover' | 'start' | 'playing' | 'finished' // cover : page de garde (règles du jeu)
 export type ShotOutcome = 'empty' | 'miss' | 'hit' | 'break' | 'decoy'
 
 export interface Result extends Partial<Omit<Submitted, 'online' | 'score'>> {
@@ -92,6 +94,14 @@ const readIntros = (): IntroId[] => {
   }
 }
 
+// Salles vues par le visiteur, pour choisir la question du Sphinx.
+const seenRooms = (s: { visited: ViewId[]; museum: Museum; read: string[] }): SeenRoom[] =>
+  s.visited.map((id) => {
+    const v = s.museum.views[id]
+    const read = v.hotspots.some((h) => h.kind === 'examine' && s.read.includes(`${h.article.year}:${h.article.title}`))
+    return { year: v.year, wing: v.style, onMainPath: v.order !== undefined, read }
+  })
+
 export const edgeKey = (a: ViewId, b: ViewId) => (a < b ? `${a}|${b}` : `${b}|${a}`)
 
 const fresh = (museum: Museum = generateMuseum(randomSeed())) => ({
@@ -131,6 +141,8 @@ const fresh = (museum: Museum = generateMuseum(randomSeed())) => ({
   visits: {} as Record<ViewId, number>,
   recent: [] as boolean[], // nouvelles salles parmi les derniers déplacements
   hint: null as { room: ViewId; id: string } | null, // passage mis en évidence par l'indice
+  // --- le Sphinx, gardien de la sortie ---
+  sphinx: { passed: false, fails: 0, question: null as SphinxQuestion | null, asked: [] as string[] },
   // --- Grand Quiz du Colonel ---
   quizDone: [] as ViewId[], // salles dont le colonel a ouvert la porte
 })
@@ -149,7 +161,11 @@ interface GameState extends ReturnType<typeof fresh> {
   toggleInventory: () => void
   openLeaderboard: (highlight?: number) => void
   closeOverlay: () => void
+  requestExit: () => void
+  sphinxVerdict: (accepted: boolean) => void
   finish: () => void
+  showCover: () => void
+  leaveCover: () => void
   reset: () => void
   dismissBanner: () => void
 
@@ -235,6 +251,7 @@ export const useGame = create<GameState>()((set, get) => {
 
   return {
     ...fresh(),
+    phase: 'cover' as Phase, // la page de garde s'affiche avant tout, à chaque chargement du jeu
     playerName: read(NAME_KEY) ?? '',
     seenIntros: readIntros(),
 
@@ -286,6 +303,35 @@ export const useGame = create<GameState>()((set, get) => {
     openLeaderboard: (highlight) => set({ overlay: { type: 'leaderboard', highlight } }),
     closeOverlay: () => {
       set((s) => ({ overlay: s.overlay?.type === 'intro' ? (s.overlay.then ?? null) : null }))
+    },
+
+    showCover: () => set({ phase: 'cover' }),
+    leaveCover: () => set((s) => (s.phase === 'cover' ? { phase: 'start' } : {})),
+
+    // La porte de sortie est gardée : tant que le Sphinx n'est pas satisfait, elle reste fermée.
+    requestExit: () => {
+      const s = get()
+      if (s.phase !== 'playing') return
+      if (s.sphinx.passed) {
+        get().finish()
+        return
+      }
+      const question = s.sphinx.question ?? pickQuestion(seenRooms(s), s.sphinx.asked)
+      set({ overlay: { type: 'sphinx' }, clicks: s.clicks + 1, sphinx: { ...s.sphinx, question } })
+    },
+
+    // Verdict du Sphinx. Refus : pénalité de temps et nouvelle question à la prochaine tentative.
+    sphinxVerdict: (accepted) => {
+      const s = get()
+      if (accepted) {
+        set({ sphinx: { ...s.sphinx, passed: true } })
+        return
+      }
+      const asked = s.sphinx.question ? [...s.sphinx.asked, questionKey(s.sphinx.question)] : s.sphinx.asked
+      set({
+        elapsedMs: s.elapsedMs + SPHINX_PENALTY_MS,
+        sphinx: { ...s.sphinx, fails: s.sphinx.fails + 1, asked, question: pickQuestion(seenRooms(s), asked) },
+      })
     },
 
     finish: () => {

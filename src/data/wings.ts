@@ -1,4 +1,4 @@
-import type { StyleId, WingId } from './views'
+import type { StyleId, WingId } from './views.ts'
 
 export interface StyleInfo {
   id: StyleId
