@@ -28,7 +28,6 @@ export interface EventChapter {
 export interface EventEntry {
   short: string // titre court (plaque de la salle)
   title: string // titre complet (cartel)
-  text: string // texte de référence (Sphinx, jugement local) : articles principaux, sans le bonus secret
   chapters: EventChapter[]
 }
 
@@ -38,7 +37,6 @@ for y in sorted(m, key=int):
     L.append(f"  {int(y)}: {{")
     L.append(f"    short: {s(v['short'])},")
     L.append(f"    title: {s(v['title'])},")
-    L.append(f"    text: {s(v['text'])},")
     L.append("    chapters: [")
     for c in v['chapitres']:
         assert c['type'] in ('reel', 'anticipation'), c['type']
