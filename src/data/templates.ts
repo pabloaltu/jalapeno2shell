@@ -43,6 +43,11 @@ export const SLOTS = {
     forward: { rect: { x: 832, y: 234, w: 96, h: 234 }, icon: 'door' },
     art: { rect: { x: 86, y: 194, w: 178, h: 207 }, icon: 'eye' },
   },
+  // Grand Quiz du Colonel : la porte au fond (bloquée par le colonel), panneaux lumineux de part et d'autre
+  quiz: {
+    forward: { rect: { x: 585, y: 211, w: 110, h: 235 }, icon: 'door' },
+    art: { rect: { x: 408, y: 245, w: 91, h: 111 }, icon: 'eye' },
+  },
   // échoppe : porte de service derrière l'étal, fioles sur le comptoir
   echoppe: {
     forward: { rect: { x: 795, y: 245, w: 96, h: 209 }, icon: 'door' },
@@ -75,6 +80,7 @@ export const WALLS: Record<TemplateId, Partial<Record<Rel, Rect>>> = {
   salon: {},
   echoppe: {},
   blackjack: {},
+  quiz: {},
 }
 
 // Emplacement au sol des objets à ramasser (hors zones cliquables et HUD).

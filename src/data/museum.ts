@@ -37,8 +37,11 @@ const EXITS: Record<TemplateId, Rel[]> = {
   salon: ['R'],
   echoppe: ['F'],
   blackjack: ['F'],
+  quiz: ['F'],
 }
 const SPECIAL: TemplateId[] = ['echoppe', 'salon', 'blackjack', 'salle'] // salles uniques de chaque aile
+// le Grand Quiz du Colonel : une seule salle par musée, dans une aile tirée au sort
+const QUIZ_ROOMS = 1
 const DX = [0, 1, 0, -1] // 0 = nord, 1 = est, 2 = sud, 3 = ouest
 const DY = [-1, 0, 1, 0]
 const turn = (heading: number, rel: Rel) => (rel === 'F' ? heading : rel === 'R' ? (heading + 1) % 4 : (heading + 3) % 4)
@@ -54,6 +57,7 @@ const HINTS: Record<TemplateId, string> = {
   salon: "Une machine à sous trône au milieu du salon. Un passage s'ouvre à droite.",
   echoppe: "Un marchand a installé son étal ici. La porte de service mène plus loin.",
   blackjack: 'Le général tient la banque. Une partie de blackjack ? La porte de sortie est au fond.',
+  quiz: 'Le colonel bloque la porte. Répondez juste à ses questions pour passer.',
 }
 
 const asset = (name: string) => `${import.meta.env.BASE_URL}assets/views/${name}.png`
@@ -175,6 +179,11 @@ function tryGenerate(seed: number): Placed[] | null {
     shuffle(idx.slice(1, -1))
       .slice(0, SPECIAL.length)
       .forEach((i, k) => forced.set(i, SPECIAL[k]))
+  }
+  for (const wing of shuffle([...WING_LIST]).slice(0, QUIZ_ROOMS)) {
+    const idx = specs.flatMap((s, i) => (s.style === wing.id && !forced.has(i) ? [i] : [])).slice(1, -1)
+    const at = shuffle(idx)[0]
+    if (at !== undefined) forced.set(at, 'quiz')
   }
   const used = new Set<string>()
   const placed: Placed[] = new Array(specs.length)
@@ -327,7 +336,7 @@ function decorate(all: Placed[], shuffle: <T>(a: T[]) => T[], rnd: () => number)
   for (const p of all) p.decor = rnd() < 0.5 ? 'a' : 'b'
 
   // les salles uniques gardent leur décor dégagé : ni objet, ni borne
-  for (const p of all) if (SPECIAL.includes(p.template)) used.add(p.id)
+  for (const p of all) if (SPECIAL.includes(p.template) || p.template === 'quiz') used.add(p.id)
   const drop = (p: Placed | undefined, item: ItemId) => {
     const spot = p && FLOOR[p.template]
     if (!p || !spot) return
@@ -361,7 +370,7 @@ function decorate(all: Placed[], shuffle: <T>(a: T[]) => T[], rnd: () => number)
   const byId = new Map(all.map((p) => [p.id, p]))
   for (const wing of WING_LIST) {
     const options = mains
-      .filter((p) => p.style === wing.id && p.order >= 3)
+      .filter((p) => p.style === wing.id && p.order >= 3 && p.template !== 'quiz') // la porte du colonel n'est pas une porte du temps
       .flatMap((p) =>
         (Object.entries(p.exits) as [Rel, ViewId | 'EXIT'][])
           .filter(([, to]) => to !== 'EXIT' && byId.get(to)?.spec)
@@ -427,11 +436,12 @@ function toView(p: Placed): View {
     tag: isAnnex ? `ANNEXE${p.year ? ` · ${p.year}` : ''}` : p.spec!.tag,
     title: isAnnex ? 'Salle annexe' : p.spec!.title,
     hint: p.spec?.hint ?? HINTS[p.template],
-    image: asset(`${theme}/${p.template}-${p.decor}`),
+    image: asset(p.template === 'quiz' ? `${theme}/quiz-bloquee-${p.decor}` : `${theme}/${p.template}-${p.decor}`),
+    imageOpen: p.template === 'quiz' ? asset(`${theme}/quiz-ouverte-${p.decor}`) : undefined,
     overlay: p.template === 'echoppe' ? asset(`${theme}/echoppe-${p.decor}-marchand`) : undefined,
     theme,
     decor: p.decor,
-    host: p.id === 'entree' ? 'greet' : p.template === 'salle' ? 'desk' : p.template === 'blackjack' ? 'croupier' : undefined,
+    host: p.id === 'entree' ? 'greet' : p.template === 'salle' ? 'desk' : p.template === 'blackjack' ? 'croupier' : p.template === 'quiz' ? 'colonel' : undefined,
     cell: { x: p.x, y: p.y },
     heading: p.heading,
     order: p.spec ? p.order : undefined,
