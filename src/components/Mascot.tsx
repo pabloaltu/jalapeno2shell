@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
+import { CLICKER_CLICKS, CLICKER_WINDOW_MS, EGGS } from '../data/eggs'
 import { LINES, NAME, NAME_LC, pick } from '../data/mascotLines'
 import type { WingId } from '../data/views'
 import { onGameEvent, type GameEvent } from '../events'
@@ -42,8 +43,8 @@ function useReactions() {
             say(pick(LINES.loop), { priority: 'high', mood: 'worry', sticky: true, actions: offerActions() })
           } else if (v.deadEnd && deadEnds < 2 && e.isNew) {
             deadEnds++
-            say(pick(LINES.deadEnd), { priority: 'high', mood: 'worry' })
-          } else if (v.order === undefined && e.isNew) say(pick(LINES.annex))
+            say(pick(LINES.deadEnd[v.theme]), { priority: 'high', mood: 'worry' })
+          } else if (v.order === undefined && e.isNew) say(pick(LINES.annex[v.theme]))
           break
         }
         case 'pickup':
@@ -87,6 +88,9 @@ function useReactions() {
             later(2500, () => say(pick(LINES.tableStreak), { force: true, mood: 'worry' }))
           }
           break
+        case 'egg':
+          later(300, () => say(EGGS[e.id].line, { force: true, mood: 'cheer' }))
+          break
         case 'deal':
         case 'back':
         case 'hint':
@@ -128,7 +132,7 @@ function useIdle() {
         m.setMood('sleep')
       } else if (idle > IDLE_OFFER_MS && !offered) {
         offered = true
-        m.say(pick(LINES.idle), { priority: 'high', sticky: true, actions: offerActions() })
+        m.say(pick(LINES.idle[g.museum.views[g.current].theme]), { priority: 'high', sticky: true, actions: offerActions() })
       }
     }, 1000)
     window.addEventListener('pointermove', activity)
@@ -203,6 +207,9 @@ export function Mascot() {
   const openMenu = useMascot((s) => s.openMenu)
   const closeMenu = useMascot((s) => s.closeMenu)
   const update = useMascot((s) => s.update)
+  // pendant le Grand Quiz, le coin de l'écran est occupé par le portrait du colonel
+  const quiz = useGame((s) => s.overlay?.type === 'quiz')
+  const clicks = useRef<number[]>([]) // easter egg « Jalo Clicker »
   useReactions()
   useIdle()
   useBubbleTimer()
@@ -226,8 +233,8 @@ export function Mascot() {
   )
   const dialog = menu && <JaloDialog />
 
-  // le général est dans le décor : il parle depuis la salle
-  if (onStage && phase === 'playing') {
+  // le général est dans le décor (il parle depuis la salle), ou le colonel tient l'écran
+  if ((onStage || quiz) && phase === 'playing') {
     return (
       <>
         {live}
@@ -260,7 +267,16 @@ export function Mascot() {
         className="mascot-btn"
         aria-expanded={menu}
         aria-label={`${NAME}, la mascotte : ${menu ? 'fermer' : 'ouvrir'} l’aide (H)`}
-        onClick={() => (menu ? closeMenu() : openMenu())}
+        onClick={() => {
+          clicks.current = [...clicks.current.filter((t) => Date.now() - t < CLICKER_WINDOW_MS), Date.now()]
+          if (clicks.current.length >= CLICKER_CLICKS && useGame.getState().findEgg('clicker')) {
+            clicks.current = []
+            closeMenu()
+            return
+          }
+          if (menu) closeMenu()
+          else openMenu()
+        }}
       >
         <span className="mascot-hop" key={bubble?.id ?? 'calme'}>
           <CornerSprite />

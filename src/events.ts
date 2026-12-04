@@ -3,6 +3,7 @@
 import type { Outcome } from './data/blackjack'
 import type { SpinResult } from './data/casino'
 import type { DoorEffect } from './data/doors'
+import type { EggId } from './data/eggs'
 import type { ProductId } from './data/items'
 import type { ItemId, StyleId, ViewId } from './data/views'
 
@@ -21,6 +22,7 @@ export type GameEvent =
   | { type: 'deal' }
   | { type: 'quizDoor' }
   | { type: 'hint'; ok: boolean; free: boolean }
+  | { type: 'egg'; id: EggId }
 
 type Listener = (e: GameEvent) => void
 const listeners = new Set<Listener>()

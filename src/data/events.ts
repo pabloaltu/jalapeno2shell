@@ -2,7 +2,7 @@
 // FICHIER GÉNÉRÉ : corriger contenu/contenu_par_annee.json puis lancer contenu/generer_events.py (voir README).
 // Images : une par paragraphe (4 max par article), pixel art 1280×720 dans le bucket S3,
 // sous `musee/` : `mediaUrl('musee/' + paragraphe.image)`. Une image peut couvrir plusieurs paragraphes.
-// Années sans article (2009, 2010, 2013, 2014, 2017, 2018, 2019, 2023, 2025) : fiche « à venir ».
+// Années sans article (2009, 2010, 2013, 2014, 2017, 2018, 2019, 2023, 2025) : fiche de culture pop et fun facts (popculture.ts).
 
 export interface EventParagraph {
   text: string
