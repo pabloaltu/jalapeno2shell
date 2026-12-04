@@ -400,16 +400,27 @@ function themeOf(p: Placed): WingId {
   return next?.id ?? FIRST_WING
 }
 
+// Une annexe expose l'article de l'année de sa salle parente, ou à défaut celui de l'année
+// la plus proche qui en a un. Même année et même titre que la fiche principale : la lire
+// deux fois ne rapporte pas deux fois des jetons (clé `année:titre` dans store.ts).
+const EVENT_YEARS = Object.keys(EVENTS).map(Number)
+function annexArticle(year: number | undefined, parentTitle: string | undefined): Article {
+  const meta = parentTitle ? `Salle annexe · ${parentTitle}` : 'Salle annexe'
+  const near = year === undefined ? undefined : EVENT_YEARS.reduce((a, b) => (Math.abs(b - year) < Math.abs(a - year) ? b : a))
+  const ev = near === undefined ? undefined : EVENTS[near]
+  if (near === undefined || !ev) return { year: year ?? 2026, title: `Annexe${year ? ` ${year}` : ''}`, meta, text: 'Une petite salle à l’écart. Contenu à venir.', kind: 'placeholder' }
+  return {
+    year: near,
+    title: ev.title,
+    meta: near === year ? meta : `${meta} · souvenir de ${near}`,
+    text: ev.text,
+    kind: ev.chapters.every((c) => c.kind === 'reel') ? 'reel' : 'anticipation',
+    chapters: ev.chapters,
+  }
+}
+
 function toView(p: Placed): View {
-  const article: Article = p.spec
-    ? p.spec.article
-    : {
-        year: p.year ?? 2026,
-        title: `Annexe${p.year ? ` ${p.year}` : ''}`,
-        meta: p.parentTitle ? `Salle annexe · ${p.parentTitle}` : 'Salle annexe',
-        text: 'Une petite salle à l’écart. Contenu à venir.',
-        kind: 'placeholder',
-      }
+  const article: Article = p.spec ? p.spec.article : annexArticle(p.year, p.parentTitle)
   const theme = themeOf(p)
   const base = SLOTS[p.template] as Record<string, { rect: Hotspot['rect']; icon: Hotspot['icon'] }>
   const over = THEME_SLOTS[theme]?.[p.template] ?? {}
