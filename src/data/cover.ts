@@ -36,6 +36,7 @@ export const COVER = {
       { id: 'murs', name: 'Murs fissurés', text: `Tirez dessus : un vrai mur ouvre un raccourci, un leurre vous coûte ${DECOY_PENALTY_MS / 1000} s.` },
       { id: 'portes', name: 'Portes du temps', text: 'Leur effet change toutes les 3 s : miroir, téléportation, saut temporel… Choisissez votre moment.' },
       { id: 'marchand', name: 'Marchands du temps', text: 'Échangez vos jetons contre des munitions, de l’huile ou des secondes.' },
+      { id: 'quiz', name: 'Le Grand Quiz du Colonel', text: 'Un colonel barre une porte : répondez juste à ses questions, avec deux jokers (50 : 50 et appel à Jalo).' },
       { id: 'casino', name: 'Machine à sous & blackjack', text: 'Tentez votre chance avec des jetons, jamais d’argent réel. La maison gagne un peu.' },
     ],
     sphinx: {

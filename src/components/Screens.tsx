@@ -14,6 +14,7 @@ const TRIAL_ICON = {
   murs: <Pixel rows={['GGGGGGGG', 'GgggGggG', 'GgGGgGgG', 'GggGgggG', 'GGgGgGGG', 'GgggGggG', 'GGGGGGGG']} size={34} />,
   portes: <Icon name="door" size={30} />,
   marchand: <Pixel rows={MERCHANT} size={34} />,
+  quiz: <JaloSprite sheet="colonelBloque" scale={0.6} />,
   casino: <Pixel rows={SYMBOL_SPRITES.jalapeno} size={34} />,
 } as const
 
