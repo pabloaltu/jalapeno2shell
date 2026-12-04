@@ -11,18 +11,26 @@ import { STYLES } from './data/wings'
 import { useMascot } from './mascot'
 import { useSound } from './sound'
 import { useGame } from './store'
+import { useDialogFocus } from './a11y'
 import './App.css'
 
 // Le jeu est dessiné dans un repère fixe 1280×720, mis à l'échelle pour tenir dans la fenêtre.
 function useStageScale() {
-  const [scale, setScale] = useState(1)
+  const [vp, setVp] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }))
   useEffect(() => {
-    const update = () => setScale(Math.min(window.innerWidth / STAGE.width, window.innerHeight / STAGE.height))
+    const update = () => {
+      const v = window.visualViewport
+      setVp({ w: v?.width ?? window.innerWidth, h: v?.height ?? window.innerHeight })
+    }
     update()
     window.addEventListener('resize', update)
-    return () => window.removeEventListener('resize', update)
+    window.visualViewport?.addEventListener('resize', update)
+    return () => {
+      window.removeEventListener('resize', update)
+      window.visualViewport?.removeEventListener('resize', update)
+    }
   }, [])
-  return scale
+  return { scale: Math.min(vp.w / STAGE.width, vp.h / STAGE.height), portrait: vp.h > vp.w }
 }
 
 // Chronomètre : avance seulement en partie, et s'arrête pendant la pause.
@@ -92,17 +100,18 @@ function useKeyboard() {
 }
 
 export default function App() {
-  const scale = useStageScale()
+  const { scale, portrait } = useStageScale()
   const phase = useGame((s) => s.phase)
   const style = useGame((s) => s.museum.views[s.current].style)
   useGameClock()
   useKeyboard()
   useGameAudio()
+  useDialogFocus()
 
   const accent = STYLES[style].accent
 
   return (
-    <div className="viewport">
+    <main className="viewport">
       <div
         className="stage"
         style={{ transform: `translate(-50%, -50%) scale(${scale})`, '--accent': accent } as CSSProperties}
@@ -121,6 +130,11 @@ export default function App() {
         <Overlays />
         <Mascot />
       </div>
-    </div>
+      {portrait && (
+        <div className="rotate-hint" role="status">
+          <span aria-hidden="true">↻ </span>Tournez votre appareil pour mieux jouer
+        </div>
+      )}
+    </main>
   )
 }
