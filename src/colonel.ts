@@ -14,6 +14,8 @@ import {
   SAFE_EXIT,
   buildQuiz,
   localJalo,
+  mentionsUnseenEvent,
+  onlySeenYears,
   pick,
   type Choice,
   type QuizQuestion,
@@ -48,11 +50,11 @@ async function askJalo(q: QuizQuestion, choices: Choice[]): Promise<string> {
 }
 
 /** Questions inventées par l'IA du serveur ; lève une erreur si elle est muette ou si le résultat est inutilisable. */
-async function fetchQuiz(count: number, years: number[], signal: AbortSignal): Promise<QuizQuestion[]> {
+async function fetchQuiz(count: number, years: number[], strict: boolean, signal: AbortSignal): Promise<QuizQuestion[]> {
   const res = await fetch(`${API}/quiz`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ count, years }),
+    body: JSON.stringify({ count, years, strict }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(QUIZ_TIMEOUT_MS)]),
   })
   if (!res.ok) throw new Error(String(res.status))
@@ -141,15 +143,21 @@ function start(room: string) {
   })
   // salles vues : fiches lues d'abord, pour que l'IA puise dans ce que le joueur a pu apprendre
   const read = seen.filter((s) => s.onMainPath && s.read && s.year !== undefined).map((s) => s.year!)
-  const years = [...new Set([...read, ...seen.filter((s) => s.onMainPath && s.year !== undefined).map((s) => s.year!)])]
-  fetchQuiz(count, years, r.abort.signal)
+  const visitedYears = seen.filter((s) => s.onMainPath && s.year !== undefined).map((s) => s.year!)
+  const years = [...new Set([...read, ...visitedYears])]
+  // porte du milieu : le colonel n'interroge que sur ce que le joueur a déjà traversé
+  const strict = !exit
+  const allowed = new Set(visitedYears)
+  const fair = (q: QuizQuestion) => !strict || (onlySeenYears(q.text, allowed) && !mentionsUnseenEvent(q.text, allowed))
+  fetchQuiz(count, years, strict, r.abort.signal)
     .then((ai) => {
-      // si l'IA en a inventé moins que prévu, on complète avec des questions locales (sans doublon de texte)
-      const texts = new Set(ai.map((q) => q.text))
-      const more = buildQuiz(count, seen).filter((q) => !texts.has(q.text))
-      return { questions: [...ai, ...more].slice(0, count), offline: false }
+      // si l'IA en a inventé moins que prévu (ou hors sujet), on complète avec des questions locales (sans doublon de texte)
+      const kept = ai.filter(fair)
+      const texts = new Set(kept.map((q) => q.text))
+      const more = buildQuiz(count, seen, Math.random, strict).filter((q) => !texts.has(q.text))
+      return { questions: [...kept, ...more].slice(0, count), offline: false }
     })
-    .catch(() => ({ questions: buildQuiz(count, seen), offline: true }))
+    .catch(() => ({ questions: buildQuiz(count, seen, Math.random, strict), offline: true }))
     .then(({ questions, offline }) => {
       if (run !== r) return // quiz fermé ou relancé pendant l'attente
       r.questions = questions

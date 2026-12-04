@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { RESHUFFLE_AT, RULES, STAKES, advice, dealerPlays, handValue, isBlackjack, isRed, newShoe, settle, type Card, type Outcome } from '../data/blackjack'
 import { emit } from '../events'
+import { CROUPIER } from '../data/mascotLines'
 import { useMascot } from '../mascot'
 import { useGame } from '../store'
 
@@ -23,13 +24,8 @@ function croupier(text: string) {
   useMascot.getState().say(text, { force: true, mood: 'talk' })
 }
 
-const LINE: Record<Outcome, (p: number, d: number) => string> = {
-  blackjack: () => 'Blackjack ! Chapeau bas, soldat.',
-  win: (p, d) => (d > 21 ? `La banque saute à ${d} ! Vous gagnez.` : `${p} contre ${d}. Victoire, je m’incline.`),
-  push: (p) => `Égalité à ${p}. Je vous rends la mise.`,
-  lose: (p, d) => (d === 21 && p !== 21 ? 'Blackjack pour la banque ! Désolé, soldat.' : `${d} contre ${p}. La banque gagne !`),
-  bust: (p) => `${p} : vous sautez ! La banque ramasse.`,
-}
+// le croupier, c'est Jalo : mêmes répliques et même tutoiement que le guide (data/mascotLines.ts)
+const LINE: Record<Outcome, (p: number, d: number) => string> = CROUPIER.result
 
 function CardView({ card, hidden, index }: { card: Card; hidden?: boolean; index: number }) {
   if (hidden) return <div className="card back" style={{ animationDelay: `${index * 0.08}s` }} aria-label="Carte cachée" role="img" />
@@ -53,7 +49,7 @@ export function BlackjackTable() {
   const [player, setPlayer] = useState<Card[]>([])
   const [dealer, setDealer] = useState<Card[]>([])
   const [reveal, setReveal] = useState(false)
-  const [message, setMessage] = useState('Choisissez une mise, puis Distribuer.')
+  const [message, setMessage] = useState<string>(CROUPIER.choose)
   const [tip, setTip] = useState<string | null>(null)
   const [rules, setRules] = useState(false)
   const [busy, setBusy] = useState(false) // la banque joue : on attend
@@ -61,7 +57,8 @@ export function BlackjackTable() {
   const first = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    croupier('Une partie, soldat ? Je tiens la banque.')
+    const g = useGame.getState()
+    croupier(CROUPIER.hello[g.museum.views[g.current].theme])
     const list = timers.current
     return () => list.forEach((t) => window.clearTimeout(t))
   }, [])
@@ -103,7 +100,7 @@ export function BlackjackTable() {
 
   const deal = () => {
     if (!stakeTokens(stake)) {
-      say(`Il vous faut ${stake} jetons pour cette mise.`)
+      say(CROUPIER.broke(stake))
       return
     }
     const p = [draw(), draw()]
@@ -118,7 +115,7 @@ export function BlackjackTable() {
       return
     }
     setPhase('play')
-    say(`Vous avez ${handValue(p).total}. Carte ou rester ?`)
+    say(CROUPIER.ask(handValue(p).total))
   }
 
   const hit = () => {
@@ -128,17 +125,17 @@ export function BlackjackTable() {
     const v = handValue(p).total
     if (v > 21) finish(p, dealer)
     else if (v === 21) dealerTurn(p, dealer)
-    else say(`${v}. Encore une ?`)
+    else say(CROUPIER.more(v))
   }
 
   const stand = () => {
-    say(`Vous restez à ${handValue(player).total}. À moi.`)
+    say(CROUPIER.stand(handValue(player).total))
     dealerTurn(player, dealer)
   }
 
   const counsel = () => {
     const a = advice(player, dealer[0])
-    setTip(`Conseil du croupier : ${a === 'carte' ? 'tirez une carte' : 'restez'}.`)
+    setTip(CROUPIER.tip(a === 'carte'))
   }
 
   const pv = handValue(player).total

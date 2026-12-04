@@ -11,6 +11,7 @@ import { useMascot } from '../mascot'
 import { JaloStage } from './Jalo'
 import { ColonelStage } from './Quiz'
 import { Walls } from './Walls'
+import { mediaUrl } from '../media'
 
 // Champ de vision resserré (zoom) : la souris fait pivoter le regard sur toute l'image.
 const ZOOM = 1.3
@@ -24,6 +25,34 @@ const swapText = (s: string) => s.replace(/droite|gauche/, (m) => (m === 'droite
 const swapIcon = (i: IconName): IconName => (i === 'left' ? 'right' : i === 'right' ? 'left' : i)
 
 const STATION_LABEL = { merchant: 'Parler au marchand', slot: 'Jouer à la machine à sous', blackjack: 'Jouer au blackjack' }
+
+// Les bords de l'image sont hors champ (zoom de la caméra) : les repères restent dans la zone visible.
+const VISIBLE = { left: ((ZOOM - 1) * STAGE.width) / 2 / ZOOM + 30, right: STAGE.width - ((ZOOM - 1) * STAGE.width) / 2 / ZOOM - 30 }
+
+/** Repère toujours visible d'un passage latéral : sans lui, on ne devine pas toujours une sortie à gauche ou à droite. */
+function Cue({ h, icon }: { h: Hotspot; icon: IconName }) {
+  if (icon !== 'left' && icon !== 'right') return null
+  const cx = Math.max(VISIBLE.left, Math.min(VISIBLE.right, h.rect.x + h.rect.w / 2))
+  return (
+    <span className={`cue cue-${icon}`} style={{ left: cx - h.rect.x, top: Math.min(h.rect.h - 40, h.rect.h * 0.55) }} aria-hidden="true">
+      <Icon name={icon} size={30} />
+      <b>{icon === 'left' ? 'GAUCHE' : 'DROITE'}</b>
+    </span>
+  )
+}
+
+/** Tableau accroché au mur gauche du salon de jeu : celui du décor est coupé par le bord de l'image. */
+function SalonPainting({ h }: { h: Extract<Hotspot, { kind: 'examine' }> }) {
+  const img = h.article.chapters?.[0]?.paragraphs[0]?.image
+  return (
+    <div className="painting" style={{ left: h.rect.x, top: h.rect.y, width: h.rect.w, height: h.rect.h }} aria-hidden="true">
+      <div className="painting-canvas">
+        <span>{h.article.year}</span>
+        {img && <img src={mediaUrl(`musee/${img}`)} alt="" onError={(e) => (e.currentTarget.hidden = true)} />}
+      </div>
+    </div>
+  )
+}
 
 // Porte du temps : son effet change au rythme du chronomètre ; le badge l'annonce.
 function DoorHot({ h, mirrored, hinted, onGo }: { h: Extract<Hotspot, { kind: 'go' }>; mirrored: boolean; hinted: boolean; onGo: () => void }) {
@@ -251,6 +280,8 @@ export function Scene() {
               </span>
             )
           })}
+          {view.template === 'salon' &&
+            view.hotspots.map((h) => (h.kind === 'examine' ? <SalonPainting key={`p${h.id}`} h={h} /> : null))}
           {view.hotspots.filter((h) => !(view.host === 'colonel' && !quizOpen && (h.kind === 'go' || h.kind === 'exit'))).map((h) =>
             h.kind === 'go' && h.door !== undefined ? (
               <DoorHot key={h.id} h={h} mirrored={mirrored} hinted={hint === h.id} onGo={() => activate(h)} />
@@ -267,6 +298,7 @@ export function Scene() {
                   <Icon name={mirrored ? swapIcon(h.icon) : h.icon} />
                   {mirrored ? swapText(h.label) : h.label}
                 </span>
+                <Cue h={h} icon={mirrored ? swapIcon(h.icon) : h.icon} />
               </button>
             ),
           )}
