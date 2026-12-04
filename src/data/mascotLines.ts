@@ -24,7 +24,7 @@ export const LINES = {
   deskBark: 'Psst… par ici !',
   wing: {
     musee: ['L’aile du musée, 2006 à 2015 ! Smartphones, réseaux sociaux… De mon temps, on envoyait des pigeons.'],
-    moderne: ['La galerie moderne, 2016 à 2026 ! Ouvre l’œil : une borne d’arcade se cache par ici.', 'La galerie moderne : ce que tu vis tous les jours, mais rangé dans des vitrines.'],
+    moderne: ['La galerie moderne, 2016 à 2026 ! Ouvre l’œil : je tiens une table de blackjack dans chaque aile.', 'La galerie moderne : ce que tu vis tous les jours, mais rangé dans des vitrines.'],
     futur: ['L’aile du futur : demain, en plus grand. Méfie-toi des portes du temps, leur humeur change vite.'],
     ruines: ['Les ruines, 2037 à 2046 : le musée, longtemps après. De la fiction assumée… espérons-le.'],
   } satisfies Record<WingId, string[]>,
@@ -46,8 +46,6 @@ export const LINES = {
   buy: ['Bonne affaire, soldat.', 'Le marchand te remercie. Moi aussi, j’aime les jetons.'],
   slotBig: ['Par ma cocarde ! Mais souviens-toi : à la longue, la maison gagne toujours un peu.'],
   slotStreak: ['Trois pertes d’affilée. La maison garde environ 3,5 % de chaque mise. Une pause, peut-être ?'],
-  arcadeWin: ['Le mur du temps est tombé ! Tu as l’étoffe d’un maréchal.'],
-  arcadeEnd: ['Belle partie ! Chaque brique cassée t’a rapporté un jeton.'],
   idle: ['On dirait que tu cherches la sortie. Veux-tu un indice ?'],
   loop: ['Tu tournes en rond, soldat. Un indice pour retrouver le chemin principal ?'],
   hintGo: ['Suis le cadre vert : c’est le chemin principal.', 'Par là, soldat ! Le passage en vert.'],

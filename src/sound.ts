@@ -195,14 +195,6 @@ const SFX = {
     noise({ t: 0.5, d: 0.4, v: 0.08, f: 6000, filter: 'highpass' })
   },
   lose: () => tone({ f: 330, f2: 196, type: 'triangle', d: 0.35, v: 0.16 }),
-  bounce: () => tone({ f: 520, d: 0.035, v: 0.07 }),
-  paddle: () => tone({ f: 330, d: 0.05, v: 0.1 }),
-  brick: () => {
-    tone({ f: 784, d: 0.05, v: 0.1 })
-    noise({ d: 0.05, v: 0.12, f: 2500 })
-  },
-  bonus: () => arp([784, 988, 1175, 1568], 0.05, { type: 'triangle' }),
-  lifeLost: () => arp([392, 330, 262, 196], 0.1, { type: 'triangle', v: 0.18 }),
   teleport: () => {
     tone({ f: 200, f2: 1800, type: 'sine', d: 0.5, v: 0.2 })
     tone({ f: 400, f2: 3000, type: 'square', t: 0.05, d: 0.4, v: 0.04 })
@@ -243,14 +235,13 @@ interface Theme {
   lead: OscillatorType
   density: number // probabilité d'une note de mélodie par croche
 }
-export type MusicTheme = StyleId | 'arcade'
+export type MusicTheme = StyleId
 const THEMES: Record<MusicTheme, Theme> = {
   passage: { bpm: 66, root: 196, scale: [0, 3, 7, 10, 12], chords: [0, 5, 3, 7], lead: 'sine', density: 0.25 },
   musee: { bpm: 84, root: 220, scale: [0, 3, 5, 7, 10], chords: [0, 8, 3, 10], lead: 'triangle', density: 0.45 },
   moderne: { bpm: 104, root: 261.6, scale: [0, 2, 4, 7, 9], chords: [0, 9, 5, 7], lead: 'square', density: 0.5 },
   futur: { bpm: 120, root: 293.7, scale: [0, 2, 3, 5, 7, 9, 10], chords: [0, 10, 5, 3], lead: 'square', density: 0.65 },
   ruines: { bpm: 66, root: 246.9, scale: [0, 2, 4, 6, 8, 10], chords: [0, 6, 2, 8], lead: 'sine', density: 0.3 }, // désolation : gamme par tons
-  arcade: { bpm: 140, root: 329.6, scale: [0, 2, 4, 7, 9, 12], chords: [0, 5, 7, 5], lead: 'square', density: 0.75 },
 }
 
 let theme: Theme | null = null

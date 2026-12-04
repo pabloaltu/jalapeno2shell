@@ -16,9 +16,9 @@
 
 import { EVENTS } from './events'
 import { DOOR_CYCLE_MS, DOOR_ORDER } from './doors'
-import { ARCADE_SPOT, FLOOR, MERCHANT_BAKED, SLOTS, SLOT_BAKED, THEME_SLOTS, WALLS, type Rel } from './templates'
+import { FLOOR, MERCHANT_BAKED, SLOTS, SLOT_BAKED, THEME_SLOTS, WALLS, type Rel } from './templates'
 import type { Article, Hotspot, ItemId, Pickup, Station, StyleId, TemplateId, View, ViewId, Wall, WingId } from './views'
-import { ARCADE_WING, FIRST_WING, LAST_WING, WING_LIST } from './wings'
+import { FIRST_WING, LAST_WING, WING_LIST } from './wings'
 
 export interface Museum {
   seed: number
@@ -89,7 +89,7 @@ function mainSpecs(): MainSpec[] {
       title: "Hall d'entrée",
       hint: 'Bienvenue. Cliquez sur la porte pour commencer la visite.',
       fixed: 'porte',
-      article: info(2026, "Bienvenue au musée de l'innovation de Jalapville", 'Hall d’entrée', 'Quarante ans d’inventions, de 2006 à 2046, dans un labyrinthe qui change à chaque visite. Trouvez la sortie : votre temps sera enregistré.'),
+      article: info(2026, "Bienvenue au musée de Jalapeville", 'Hall d’entrée', 'Quarante ans d’inventions, de 2006 à 2046, dans un labyrinthe qui change à chaque visite. Trouvez la sortie : votre temps sera enregistré.'),
     },
   ]
   WING_LIST.forEach((w, wi) => {
@@ -345,13 +345,6 @@ function decorate(all: Placed[], shuffle: <T>(a: T[]) => T[], rnd: () => number)
     if (p.template === 'echoppe') p.stations.push({ id: `${p.id}:marchand`, kind: 'merchant', rect: MERCHANT_BAKED, baked: true })
     if (p.template === 'salon')
       p.stations.push({ id: `${p.id}:machine`, kind: 'slot', rect: SLOT_BAKED.rect, baked: true, extra: { rect: SLOT_BAKED.lever, label: 'Tirer le levier' } })
-  }
-
-  // Une borne d'arcade casse-briques (défi Capgemini « Casse-site ») dans l'aile 2016–2026.
-  const arcade = shuffle(mains.filter((p) => p.style === ARCADE_WING && p.walls.length === 0 && ARCADE_SPOT[p.template] && !used.has(p.id)))[0]
-  if (arcade) {
-    used.add(arcade.id)
-    arcade.stations.push({ id: `${arcade.id}:arcade`, kind: 'arcade', rect: ARCADE_SPOT[arcade.template]! })
   }
 
   // Portes du temps : deux par aile, sur des sorties menant à une salle du chemin principal.

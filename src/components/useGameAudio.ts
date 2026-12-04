@@ -61,9 +61,6 @@ export function useGameAudio() {
           later(1250, () => sfx(r.kind === 'triple' ? (r.payout >= e.stake * 12 ? 'jackpot' : 'win') : r.kind === 'pair' ? 'coin' : 'lose'))
           break
         }
-        case 'arcade':
-          sfx(e.cleared ? 'jackpot' : 'win')
-          break
         case 'hint':
           sfx(e.ok ? 'hint' : 'empty')
           break
@@ -76,14 +73,13 @@ export function useGameAudio() {
     }
   }, [])
 
-  // musique : selon la phase, l'aile de la salle et la borne d'arcade
+  // musique : selon la phase et l'aile de la salle
   const phase = useGame((s) => s.phase)
   const style = useGame((s) => s.museum.views[s.current].style)
-  const arcade = useGame((s) => s.overlay?.type === 'breakout')
   useEffect(() => {
-    if (phase === 'playing') setMusic(arcade ? 'arcade' : style)
+    if (phase === 'playing') setMusic(style)
     else setMusic('passage')
-  }, [phase, style, arcade])
+  }, [phase, style])
   useEffect(() => {
     if (phase === 'finished') sfx('fanfare')
   }, [phase])

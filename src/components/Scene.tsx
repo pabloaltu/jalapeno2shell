@@ -7,8 +7,6 @@ import { STYLES } from '../data/wings'
 import { useGame } from '../store'
 import { Icon } from './Icon'
 import { ItemIcon } from './ItemIcon'
-import { Pixel } from './Pixel'
-import { ARCADE } from '../data/sprites'
 import { useMascot } from '../mascot'
 import { JaloStage } from './Jalo'
 import { Walls } from './Walls'
@@ -24,7 +22,7 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
 const swapText = (s: string) => s.replace(/droite|gauche/, (m) => (m === 'droite' ? 'gauche' : 'droite'))
 const swapIcon = (i: IconName): IconName => (i === 'left' ? 'right' : i === 'right' ? 'left' : i)
 
-const STATION_LABEL = { merchant: 'Parler au marchand', slot: 'Jouer à la machine à sous', arcade: "Jouer à la borne d'arcade" }
+const STATION_LABEL = { merchant: 'Parler au marchand', slot: 'Jouer à la machine à sous' }
 
 // Porte du temps : son effet change au rythme du chronomètre ; le badge l'annonce.
 function DoorHot({ h, mirrored, hinted, onGo }: { h: Extract<Hotspot, { kind: 'go' }>; mirrored: boolean; hinted: boolean; onGo: () => void }) {
@@ -81,7 +79,6 @@ export function Scene() {
   const setOnStage = useMascot((s) => s.setOnStage)
   const passDoor = useGame((s) => s.passDoor)
   const mirrored = useGame((s) => s.mirror > 0)
-  const arcadePlayed = useGame((s) => s.arcadePlayed)
   const hint = useGame((s) => (s.hint?.room === s.current ? s.hint.id : null))
   const layer = useRef<HTMLDivElement>(null)
   const cross = useRef<HTMLDivElement>(null)
@@ -207,7 +204,7 @@ export function Scene() {
           {view.overlay && <img className="scene-img bob" src={view.overlay} style={{ filter: style.filter }} alt="" width={STAGE.width} height={STAGE.height} draggable={false} />}
           <Walls walls={view.walls} />
           {view.stations.map((st) => {
-            const label = st.kind === 'arcade' && arcadePlayed.includes(st.id) ? "Borne d'arcade (partie jouée)" : STATION_LABEL[st.kind]
+            const label = STATION_LABEL[st.kind]
             const open = (e: MouseEvent) => {
               e.stopPropagation() // pas de tir sur les personnages ni les machines
               openStation(st.id, st.kind)
@@ -221,7 +218,6 @@ export function Scene() {
                   style={{ left: st.rect.x, top: st.rect.y, width: st.rect.w, height: st.rect.h }}
                   onClick={open}
                 >
-                  {!st.baked && st.kind === 'arcade' && <Pixel rows={ARCADE} size={st.rect.h} />}
                   <span className="lbl">{label}</span>
                 </button>
                 {st.extra && (

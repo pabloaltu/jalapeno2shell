@@ -27,9 +27,9 @@ function useStageScale() {
 
 // Chronomètre : avance seulement en partie, et s'arrête pendant la pause.
 function useGameClock() {
-  // arrêté aussi pendant la présentation d'un défi et sur la borne d'arcade (temps suspendu)
+  // arrêté aussi pendant la présentation d'un défi
   const talking = useMascot((s) => s.menu) // dialogue avec le général : le temps est suspendu
-  const running = useGame((s) => s.phase === 'playing' && s.overlay?.type !== 'pause' && s.overlay?.type !== 'intro' && s.overlay?.type !== 'breakout') && !talking
+  const running = useGame((s) => s.phase === 'playing' && s.overlay?.type !== 'pause' && s.overlay?.type !== 'intro') && !talking
   const tick = useGame((s) => s.tick)
   useEffect(() => {
     if (!running) return
@@ -93,7 +93,6 @@ export default function App() {
   const scale = useStageScale()
   const phase = useGame((s) => s.phase)
   const style = useGame((s) => s.museum.views[s.current].style)
-  const scanlines = useGame((s) => s.scanlines)
   useGameClock()
   useKeyboard()
   useGameAudio()
@@ -116,7 +115,6 @@ export default function App() {
           </>
         )}
         {phase === 'finished' && <EndScreen />}
-        {scanlines && <div className="scanlines" aria-hidden="true" />}
         <Overlays />
         <Mascot />
       </div>

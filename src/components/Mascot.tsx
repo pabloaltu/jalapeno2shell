@@ -79,9 +79,6 @@ function useReactions() {
           } else if (e.result.kind === 'triple' && e.result.payout >= e.stake * 12)
             later(1300, () => say(pick(LINES.slotBig), { priority: 'high', mood: 'cheer' }))
           break
-        case 'arcade':
-          say(pick(e.cleared ? LINES.arcadeWin : LINES.arcadeEnd), { priority: e.cleared ? 'high' : 'low', mood: 'cheer' })
-          break
         case 'back':
         case 'hint':
           break

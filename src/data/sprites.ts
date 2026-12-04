@@ -46,33 +46,6 @@ export const MERCHANT = [
   '..GGGG....GGGG..',
 ]
 
-export const ARCADE = [
-  '..GGGGGGGGGGGG..',
-  '.GrrrrrrrrrrrrG.',
-  '.GrYYcYYcYYcYrG.',
-  '.GGGGGGGGGGGGGG.',
-  '.GRGGGGGGGGGGRG.',
-  '.GRGbbbbbbbbGRG.',
-  '.GRGbBBVVcYbGRG.',
-  '.GRGbBBVVcYbGRG.',
-  '.GRGbbbbbbbbGRG.',
-  '.GRGbbbbCbbbGRG.',
-  '.GRGbbbbbbbbGRG.',
-  '.GRGbbbWWWbbGRG.',
-  '.GRGGGGGGGGGGRG.',
-  'GGGGGGGGGGGGGGGG',
-  'GRRRRgRRRRcRrRRG',
-  'GRRRgggRRRRRRRRG',
-  'GRRRRgRRRRRRRRRG',
-  'GGGGGGGGGGGGGGGG',
-  '.GRRRRRRRRRRRRG.',
-  '.GRRRRYYYYRRRRG.',
-  '.GRRRRRRRRRRRRG.',
-  '.GRRRRRRRRRRRRG.',
-  '.GRRRRRRRRRRRRG.',
-  '.GGGGGGGGGGGGGG.',
-]
-
 export const SLOT_MACHINE = [
   '....GYYYYG....',
   '...GYCCCCYG...',
