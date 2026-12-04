@@ -1,0 +1,91 @@
+import type { IconName, Rect, TemplateId, WingId } from './views'
+
+export type Rel = 'F' | 'R' | 'L' // devant, droite, gauche (relatif à l'orientation)
+
+export interface Slot {
+  rect: Rect
+  icon: IconName
+}
+
+// Zones cliquables de chaque décor (coordonnées du prototype, identiques pour les décors A et B).
+// Chaque passage visible sur l'image a sa zone : couloir = fond + passage à droite.
+export const SLOTS = {
+  couloir: {
+    forward: { rect: { x: 565, y: 250, w: 150, h: 170 }, icon: 'forward' },
+    side: { rect: { x: 853, y: 169, w: 123, h: 431 }, icon: 'right' },
+    art: { rect: { x: 297, y: 195, w: 121, h: 242 }, icon: 'eye' },
+  },
+  porte: {
+    forward: { rect: { x: 583, y: 237, w: 114, h: 200 }, icon: 'door' },
+    art: { rect: { x: 138, y: 164, w: 182, h: 235 }, icon: 'eye' },
+  },
+  carrefour: {
+    left: { rect: { x: 330, y: 160, w: 170, h: 420 }, icon: 'left' },
+    right: { rect: { x: 780, y: 160, w: 170, h: 420 }, icon: 'right' },
+    art: { rect: { x: 566, y: 262, w: 146, h: 112 }, icon: 'eye' },
+  },
+  impasse: {
+    art: { rect: { x: 509, y: 207, w: 260, h: 179 }, icon: 'eye' },
+  },
+  // grande salle vidée : passage au fond, socle vide à gauche (le bureau du général est à droite)
+  salle: {
+    forward: { rect: { x: 591, y: 268, w: 98, h: 128 }, icon: 'forward' },
+    art: { rect: { x: 418, y: 352, w: 76, h: 110 }, icon: 'eye' },
+  },
+  // salon de jeu : passage sur le bord droit, tableau sur le bord gauche
+  salon: {
+    // le passage est sur le bord : zone élargie pour rester atteignable malgré le zoom de la caméra
+    side: { rect: { x: 1090, y: 60, w: 190, h: 560 }, icon: 'right' },
+    art: { rect: { x: 0, y: 96, w: 130, h: 400 }, icon: 'eye' },
+  },
+  // échoppe : porte de service derrière l'étal, fioles sur le comptoir
+  echoppe: {
+    forward: { rect: { x: 795, y: 245, w: 96, h: 209 }, icon: 'door' },
+    art: { rect: { x: 412, y: 328, w: 126, h: 52 }, icon: 'eye' },
+  },
+} as const satisfies Record<TemplateId, Record<string, Slot>>
+
+// Ajustements par thème : dans les galeries moderne et futuriste, les tableaux et le passage
+// du couloir ne sont pas tout à fait au même endroit (coordonnées des prototypes).
+type SlotRects = Partial<Record<TemplateId, Partial<Record<string, Rect>>>>
+const NEW_WALLS: SlotRects = {
+  couloir: { art: { x: 306, y: 214, w: 110, h: 207 } },
+  porte: { art: { x: 149, y: 181, w: 167, h: 206 } },
+  carrefour: { art: { x: 574, y: 270, w: 133, h: 99 } },
+  impasse: { art: { x: 518, y: 216, w: 243, h: 162 } },
+}
+export const THEME_SLOTS: Partial<Record<WingId, SlotRects>> = {
+  moderne: { ...NEW_WALLS, couloir: { ...NEW_WALLS.couloir, side: { x: 853, y: 139, w: 123, h: 461 } } },
+  futur: { ...NEW_WALLS, couloir: { ...NEW_WALLS.couloir, side: { x: 853, y: 154, w: 123, h: 446 } } },
+}
+
+// Pans de mur pleins (ni passage ni tableau) pouvant porter un mur fissuré.
+export const WALLS: Record<TemplateId, Partial<Record<Rel, Rect>>> = {
+  couloir: { L: { x: 40, y: 110, w: 200, h: 260 } },
+  porte: { L: { x: 330, y: 115, w: 85, h: 265 }, R: { x: 865, y: 115, w: 120, h: 265 } },
+  carrefour: { F: { x: 425, y: 200, w: 130, h: 180 } },
+  impasse: { L: { x: 70, y: 90, w: 220, h: 300 }, R: { x: 990, y: 90, w: 220, h: 300 } },
+  salle: {},
+  salon: {},
+  echoppe: {},
+}
+
+// Emplacement au sol des objets à ramasser (hors zones cliquables et HUD).
+export const FLOOR: Partial<Record<TemplateId, { x: number; y: number }>> = {
+  couloir: { x: 330, y: 520 },
+  porte: { x: 300, y: 540 },
+  carrefour: { x: 220, y: 580 },
+  impasse: { x: 360, y: 560 },
+}
+
+// Emplacement de la borne d'arcade (taille du sprite comprise), hors zones cliquables.
+export const ARCADE_SPOT: Partial<Record<TemplateId, Rect>> = {
+  couloir: { x: 1000, y: 400, w: 128, h: 192 },
+  porte: { x: 1010, y: 400, w: 128, h: 192 },
+  carrefour: { x: 965, y: 400, w: 128, h: 192 },
+  impasse: { x: 1000, y: 400, w: 128, h: 192 },
+}
+
+// Personnages et machines déjà dessinés dans les décors.
+export const MERCHANT_BAKED: Rect = { x: 595, y: 199, w: 140, h: 170 }
+export const SLOT_BAKED = { rect: { x: 582, y: 253, w: 117, h: 88 }, lever: { x: 710, y: 219, w: 60, h: 118 } }

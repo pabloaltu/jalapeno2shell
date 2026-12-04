@@ -1,0 +1,166 @@
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import assisUrl from '../assets/mascot/jalo-assis.png'
+import marcheUrl from '../assets/mascot/jalo-marche.png'
+import parleUrl from '../assets/mascot/jalo-parle.png'
+import portraitUrl from '../assets/mascot/jalo-portrait.png'
+import { LINES, NAME, NAME_LC, pick } from '../data/mascotLines'
+import { useMascot } from '../mascot'
+import { useGame } from '../store'
+import { describeRoom, giveHint, hintLabel, wingIntel } from './jaloHelp'
+import { MascotSettingsForm } from './MascotSettings'
+import { useBlink } from './useBlink'
+
+// Le général Jalo, dessiné en planches de 4 images (pixels natifs) :
+//   parle   : sourire, bouche entrouverte, bouche ouverte, yeux fermés
+//   marche  : en marche, au garde-à-vous
+//   assis   : à son bureau (l'image 3 a les yeux fermés : il dort)
+//   portrait: tête parlante du dialogue (52 × 50)
+const SHEETS = {
+  parle: { url: parleUrl, w: 80, h: 80 },
+  marche: { url: marcheUrl, w: 80, h: 80 },
+  assis: { url: assisUrl, w: 80, h: 80 },
+  portrait: { url: portraitUrl, w: 52, h: 50 },
+} as const
+export type Sheet = keyof typeof SHEETS
+
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** Une planche : animée en boucle (play) ou figée sur une image. */
+export function JaloSprite({ sheet, scale, play = false, frame = 0, duration = 0.72 }: { sheet: Sheet; scale: number; play?: boolean; frame?: number; duration?: number }) {
+  const s = SHEETS[sheet]
+  const w = s.w * scale
+  const h = s.h * scale
+  const style = {
+    '--w': `${w}px`,
+    '--h': `${h}px`,
+    '--d': `${duration}s`,
+    backgroundImage: `url(${s.url})`,
+    backgroundPosition: play ? undefined : `${-frame * w}px 0`,
+  } as CSSProperties
+  return <div className={`spr${play ? ' play' : ''}`} style={style} aria-hidden="true" />
+}
+
+/** Portrait qui parle le temps de « dire » le texte, puis sourit et cligne des yeux. */
+function TalkingPortrait({ text }: { text: string }) {
+  const [talking, setTalking] = useState(true)
+  const blink = useBlink()
+  useEffect(() => {
+    const t = window.setTimeout(() => setTalking(false), Math.min(6000, 1200 + text.length * 45))
+    return () => window.clearTimeout(t)
+  }, [text])
+  return <JaloSprite sheet="portrait" scale={4} play={talking} frame={blink ? 3 : 0} duration={0.6} />
+}
+
+const WALK_MS = 4200
+
+/**
+ * Le général dans le décor (comme dans le prototype) :
+ * - « greet » : dans le hall, il arrive du fond en marchant puis interpelle le visiteur ;
+ * - « desk » : dans les grandes salles vidées, il est assis à son bureau.
+ * Un clic ouvre le dialogue. Ses remarques importantes s'affichent dans sa bulle.
+ */
+export function JaloStage({ host }: { host: 'greet' | 'desk' }) {
+  const firstVisit = useGame((s) => !s.visits[s.current])
+  const [arrived, setArrived] = useState(() => host !== 'greet' || !firstVisit || reducedMotion())
+  const bubble = useMascot((s) => s.bubble)
+  const talk = useMascot((s) => s.talk)
+  const menu = useMascot((s) => s.menu)
+  const openMenu = useMascot((s) => s.openMenu)
+
+  useEffect(() => {
+    if (arrived) return
+    const t = window.setTimeout(() => setArrived(true), WALK_MS)
+    return () => window.clearTimeout(t)
+  }, [arrived])
+
+  const script = () => (host === 'greet' ? [...LINES.greet] : [...pick(LINES.desk), wingIntel()])
+  const text = bubble?.text ?? (host === 'greet' ? LINES.greetBark : LINES.deskBark)
+
+  if (!arrived) {
+    return (
+      <div className="jalo-walk" aria-hidden="true">
+        <JaloSprite sheet="marche" scale={3} play duration={0.6} />
+      </div>
+    )
+  }
+  return (
+    <div className={`jalo-host jalo-${host}`}>
+      <button
+        type="button"
+        className="jhot"
+        aria-label={`Parler au ${NAME_LC}`}
+        onClick={(e) => {
+          e.stopPropagation() // pas de tir sur le général
+          openMenu(script())
+        }}
+      >
+        <JaloSprite sheet={host === 'desk' ? 'assis' : 'parle'} scale={3} play duration={host === 'desk' ? 0.9 : 0.72} />
+      </button>
+      {talk && !menu && <div className={`jalo-say${text.length > 28 ? ' long' : ''}`}>{text}</div>}
+    </div>
+  )
+}
+
+/** Dialogue avec le général : portrait parlant, répliques (« Suite »), puis aides et réglages. */
+export function JaloDialog() {
+  const lines = useMascot((s) => s.lines)
+  const index = useMascot((s) => s.index)
+  const next = useMascot((s) => s.next)
+  const close = useMascot((s) => s.closeMenu)
+  const answer = useMascot((s) => s.answer)
+  const tokens = useGame((s) => s.tokens)
+  const toggleMap = useGame((s) => s.toggleMap)
+  const [settings, setSettings] = useState(false)
+  const line = lines[index] ?? ''
+  const first = useRef<HTMLButtonElement>(null)
+  const more = index < lines.length - 1
+
+  useEffect(() => first.current?.focus(), [line])
+
+  return (
+    <div className="jalo-dialog" role="dialog" aria-label={`Le ${NAME_LC} vous parle`}>
+      <div className="jalo-portrait">
+        <TalkingPortrait key={`${index}:${line}`} text={line} />
+      </div>
+      <div className="jalo-body">
+        <span className="tag">{NAME.toUpperCase()}</span>
+        <p className="jalo-line" aria-live="polite">
+          « {line} »
+        </p>
+        {settings && <MascotSettingsForm />}
+        <div className="jalo-buttons">
+          {more ? (
+            <button type="button" className="btn" ref={first} onClick={next}>
+              Suite
+            </button>
+          ) : (
+            <>
+              <button type="button" className="btn" ref={first} onClick={giveHint}>
+                {hintLabel(tokens)}
+              </button>
+              <button type="button" className="btn" onClick={() => answer(describeRoom())}>
+                Que faire ici ?
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  close()
+                  toggleMap()
+                }}
+              >
+                Carte
+              </button>
+              <button type="button" className="btn" aria-expanded={settings} onClick={() => setSettings((v) => !v)}>
+                Réglages
+              </button>
+            </>
+          )}
+          <button type="button" className="btn" onClick={close}>
+            Fermer
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
