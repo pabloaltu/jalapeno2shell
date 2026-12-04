@@ -1,0 +1,608 @@
+import { useEffect, useRef, useState } from 'react'
+import type { Article, ArticleKind, ItemId, StyleId, View } from '../data/views'
+import { ODDS, PAIR_MULT, P_LOSE, RTP, STAKES, SYMBOLS, deNoun, pct, symbolInfo, type SpinResult, type SymbolId } from '../data/casino'
+import { INTROS, ITEMS, PRODUCTS, type IntroId } from '../data/items'
+import { STYLES, WING_LIST } from '../data/wings'
+import { fetchBoard, formatTime, type Board, type Entry, type Ranking } from '../leaderboard'
+import { SCORE_RULES } from '../score'
+import { edgeKey, useGame } from '../store'
+import { BreakoutDialog } from './Breakout'
+import { MascotSettingsForm } from './MascotSettings'
+import { SoundSettingsForm } from './SoundSettings'
+import { ItemIcon } from './ItemIcon'
+import { Pixel } from './Pixel'
+import { MERCHANT, SYMBOL_SPRITES } from '../data/sprites'
+
+const KIND_LABEL: Record<ArticleKind, string> = {
+  info: 'INFO',
+  placeholder: 'CONTENU PROVISOIRE',
+  reel: 'FAIT RÉEL',
+  prospective: 'PROSPECTIVE',
+  fiction: 'FICTION ASSUMÉE',
+}
+
+function useFocusOnMount<T extends HTMLElement>() {
+  const ref = useRef<T>(null)
+  useEffect(() => ref.current?.focus(), [])
+  return ref
+}
+
+function CartelDialog({ article }: { article: Article }) {
+  const close = useGame((s) => s.closeOverlay)
+  const btn = useFocusOnMount<HTMLButtonElement>()
+  return (
+    <div className="veil" onClick={close}>
+      <div className="cartel" role="dialog" aria-modal="true" aria-label="Cartel" onClick={(e) => e.stopPropagation()}>
+        <span className="tag">CARTEL · {KIND_LABEL[article.kind]}</span>
+        <span className="cartel-title">{article.title}</span>
+        <span className="cartel-meta">{article.meta}</span>
+        <span className="cartel-text">{article.text}</span>
+        <button type="button" className="btn" ref={btn} onClick={close}>
+          Fermer
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// Carte progressive : seulement les salles visitées et les passages empruntés.
+// Elle sert à revenir sur ses pas (chemin du retour en vert), pas à trouver la suite.
+function MapDialog() {
+  const close = useGame((s) => s.closeOverlay)
+  const museum = useGame((s) => s.museum)
+  const visited = useGame((s) => s.visited)
+  const edges = useGame((s) => s.edges)
+  const jumps = useGame((s) => s.jumps)
+  const history = useGame((s) => s.history)
+  const current = useGame((s) => s.current)
+  const ms = useGame((s) => s.elapsedMs)
+  const btn = useFocusOnMount<HTMLButtonElement>()
+
+  const rooms = visited.map((id) => museum.views[id])
+  const xs = rooms.map((r) => r.cell.x)
+  const ys = rooms.map((r) => r.cell.y)
+  const minX = Math.min(...xs)
+  const minY = Math.min(...ys)
+  const cols = Math.max(...xs) - minX + 1
+  const rows = Math.max(...ys) - minY + 1
+  const S = Math.max(12, Math.min(40, Math.floor(Math.min(860 / cols, 420 / rows) / 1.3)))
+  const step = S * 1.3
+  const pad = S / 2
+  const w = pad * 2 + (cols - 1) * step + S
+  const h = pad * 2 + (rows - 1) * step + S
+  const cx = (v: View) => pad + (v.cell.x - minX) * step + S / 2
+  const cy = (v: View) => pad + (v.cell.y - minY) * step + S / 2
+
+  const trail = [...history, current]
+  const back = new Set(trail.slice(1).map((id, i) => edgeKey(trail[i], id)))
+  const here = museum.views[current]
+  const r = S * 0.3
+
+  return (
+    <div className="veil veil-map" onClick={close}>
+      <div className="mapdlg" role="dialog" aria-modal="true" aria-label="Carte des salles visitées et temps" onClick={(e) => e.stopPropagation()}>
+        <div className="maphead">
+          <span className="tag">CARTE · {visited.length} SALLE(S) VISITÉE(S)</span>
+          <span className="maptime">
+            <span className="tag">TEMPS</span> {formatTime(ms)}
+          </span>
+        </div>
+        <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} shapeRendering="crispEdges" aria-hidden="true">
+          {edges.map((e) => {
+            const [a, b] = e.split('|').map((id) => museum.views[id])
+            return (
+              <line
+                key={e}
+                x1={cx(a)}
+                y1={cy(a)}
+                x2={cx(b)}
+                y2={cy(b)}
+                stroke={back.has(e) ? '#6fd04a' : '#5c4862'}
+                strokeWidth={Math.max(3, S * 0.28)}
+              />
+            )
+          })}
+          {jumps.map((e) => {
+            const [a, b] = e.split('|').map((id) => museum.views[id])
+            return (
+              <line
+                key={`j${e}`}
+                x1={cx(a)}
+                y1={cy(a)}
+                x2={cx(b)}
+                y2={cy(b)}
+                stroke="#b36bff"
+                strokeWidth={Math.max(2, S * 0.14)}
+                strokeDasharray={`${S * 0.3} ${S * 0.25}`}
+              />
+            )
+          })}
+          {rooms.map((v) => (
+            <rect
+              key={v.id}
+              x={cx(v) - S / 2}
+              y={cy(v) - S / 2}
+              width={S}
+              height={S}
+              fill={STYLES[v.style].accent}
+              stroke={v.id === current ? '#c8ff9a' : '#12050c'}
+              strokeWidth={v.id === current ? 4 : 2}
+            />
+          ))}
+          <text x={cx(museum.views[museum.entry])} y={cy(museum.views[museum.entry]) + S * 0.18} textAnchor="middle" fontFamily="Silkscreen, monospace" fontSize={S * 0.5} fill="#12050c">
+            E
+          </text>
+          <polygon
+            points={`0,${-r} ${r * 0.85},${r * 0.75} ${-r * 0.85},${r * 0.75}`}
+            transform={`translate(${cx(here)} ${cy(here)}) rotate(${here.heading * 90})`}
+            fill="#12050c"
+          />
+        </svg>
+        <div className="legend">
+          <span>
+            <i className="swatch" style={{ background: '#6fd04a' }} /> chemin du retour
+          </span>
+          <span>
+            <i className="swatch dashed" /> téléportation
+          </span>
+          <span>E : entrée</span>
+          <span>▲ : vous</span>
+          {WING_LIST.map((wing) => (
+            <span key={wing.id}>
+              <i className="swatch" style={{ background: wing.accent }} /> {wing.name}
+            </span>
+          ))}
+        </div>
+        <ul className="sr-only">
+          {rooms.map((v) => (
+            <li key={v.id}>
+              {v.tag} : {v.title}
+              {v.id === current ? ' (vous êtes ici)' : ''}
+            </li>
+          ))}
+        </ul>
+        <button type="button" className="btn" ref={btn} onClick={close}>
+          Fermer
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function LeaderboardDialog({ highlight }: { highlight?: number }) {
+  const close = useGame((s) => s.closeOverlay)
+  const result = useGame((s) => s.result)
+  const btn = useFocusOnMount<HTMLButtonElement>()
+  const [by, setBy] = useState<Ranking>('score')
+  const [board, setBoard] = useState<Board | null>(null)
+
+  useEffect(() => {
+    let live = true
+    fetchBoard(by).then((b) => live && setBoard(b))
+    return () => {
+      live = false
+    }
+  }, [by])
+
+  // ma partie : par identifiant serveur, ou par horodatage hors ligne
+  const mine = (e: Entry) => (result?.id !== undefined && e.id === result.id) || (e.id === undefined && e.at === (highlight ?? result?.at))
+  const entries = board?.entries ?? []
+  const tab = (id: Ranking, label: string) => (
+    <button type="button" role="tab" aria-selected={by === id} className={`btn ghost${by === id ? ' on' : ''}`} onClick={() => setBy(id)}>
+      {label}
+    </button>
+  )
+
+  return (
+    <div className="veil" onClick={close}>
+      <div className="cartel board" role="dialog" aria-modal="true" aria-label="Classement" onClick={(e) => e.stopPropagation()}>
+        <span className="tag">
+          CLASSEMENT · {board ? (board.online ? `EN LIGNE · ${board.total} PARTIE${board.total > 1 ? 'S' : ''}` : 'HORS LIGNE (CE NAVIGATEUR)') : 'CHARGEMENT…'}
+        </span>
+        <div className="row tabs" role="tablist" aria-label="Trier le classement">
+          {tab('score', 'Meilleurs scores')}
+          {tab('time', 'Meilleurs temps')}
+        </div>
+        {board && entries.length === 0 ? (
+          <p className="cartel-text">Aucune partie enregistrée. Soyez le premier à sortir du musée !</p>
+        ) : (
+          <table aria-busy={!board}>
+            <thead>
+              <tr>
+                <th scope="col">#</th>
+                <th scope="col">Nom</th>
+                <th scope="col">Score</th>
+                <th scope="col">Temps</th>
+                <th scope="col">Salles</th>
+                <th scope="col">Portes</th>
+                <th scope="col">Clics</th>
+                <th scope="col">Jetons</th>
+              </tr>
+            </thead>
+            <tbody>
+              {entries.map((e, i) => (
+                <tr key={`${e.id ?? e.at}-${e.name}`} className={mine(e) ? 'me' : undefined}>
+                  <td>{e.rank ?? i + 1}</td>
+                  <td>{e.name}</td>
+                  <td>{(e.score ?? 0).toLocaleString('fr-FR')}</td>
+                  <td>{formatTime(e.ms)}</td>
+                  <td>{e.rooms}</td>
+                  <td>{e.doors ?? '–'}</td>
+                  <td>{e.clicks}</td>
+                  <td>{e.tokens ?? '–'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <span className="cartel-meta">
+          Score = {SCORE_RULES.base.toLocaleString('fr-FR')} − {-SCORE_RULES.perSecond} par seconde + {SCORE_RULES.perRoom} par salle + {SCORE_RULES.perDoor} par porte du temps + {SCORE_RULES.perToken} par jeton − {-SCORE_RULES.perClick} par clic.
+        </span>
+        <button type="button" className="btn" ref={btn} onClick={close}>
+          Fermer
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function InventoryDialog() {
+  const close = useGame((s) => s.closeOverlay)
+  const inventory = useGame((s) => s.inventory)
+  const energy = useGame((s) => s.energy)
+  const equipped = useGame((s) => s.equipped)
+  const equip = useGame((s) => s.equip)
+  const consumeItem = useGame((s) => s.consumeItem)
+  const btn = useFocusOnMount<HTMLButtonElement>()
+  const owned = (Object.keys(ITEMS) as ItemId[]).filter((id) => (inventory[id] ?? 0) > 0)
+  return (
+    <div className="veil" onClick={close}>
+      <div className="cartel inv" role="dialog" aria-modal="true" aria-label="Inventaire" onClick={(e) => e.stopPropagation()}>
+        <span className="tag">INVENTAIRE · ÉNERGIE {energy}</span>
+        {owned.length === 0 ? (
+          <p className="cartel-text">Votre sac est vide. Explorez les annexes : on y trouve souvent des objets.</p>
+        ) : (
+          <ul className="invlist">
+            {owned.map((id) => {
+              const it = ITEMS[id]
+              return (
+                <li key={id}>
+                  <span className="invicon">
+                    <ItemIcon id={id} size={40} />
+                  </span>
+                  <span className="invtext">
+                    <strong>
+                      {it.name}
+                      {it.kind === 'consumable' ? ` ×${inventory[id]}` : ''}
+                    </strong>
+                    <span>{it.desc}</span>
+                  </span>
+                  {it.kind === 'weapon' ? (
+                    <button type="button" className="btn ghost" disabled={equipped === id} onClick={() => equip(id)}>
+                      {equipped === id ? 'Équipée' : 'Équiper'}
+                    </button>
+                  ) : (
+                    <button type="button" className="btn ghost" onClick={() => consumeItem(id)}>
+                      Utiliser
+                    </button>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        <span className="cartel-meta">I : inventaire · F ou clic droit : viser / ranger l’arme</span>
+        <button type="button" className="btn" ref={btn} onClick={close}>
+          Fermer
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// Description très courte d'un défi, montrée la première fois qu'on le rencontre.
+function IntroDialog({ id }: { id: IntroId }) {
+  const close = useGame((s) => s.closeOverlay)
+  const btn = useFocusOnMount<HTMLButtonElement>()
+  const intro = INTROS[id]
+  return (
+    <div className="veil" onClick={close}>
+      <div className="cartel" role="dialog" aria-modal="true" aria-label={intro.title} onClick={(e) => e.stopPropagation()}>
+        <span className="tag">DÉFI · LE CHRONOMÈTRE EST ARRÊTÉ</span>
+        <span className="cartel-title">{intro.title}</span>
+        <span className="cartel-text">{intro.text}</span>
+        <button type="button" className="btn" ref={btn} onClick={close}>
+          Compris
+        </button>
+      </div>
+    </div>
+  )
+}
+
+const MERCHANTS: Record<StyleId, string> = {
+  ruines: 'Gaspard, pilleur de vestiges',
+  musee: 'Inès, revendeuse de gadgets',
+  moderne: 'Unité K-7, distributeur ambulant',
+  futur: 'Oracle Pimentée, marchande de futurs',
+  passage: 'Colporteur du sas',
+}
+
+function ShopDialog({ station }: { station: string }) {
+  const close = useGame((s) => s.closeOverlay)
+  const style = useGame((s) => s.museum.views[s.current].style)
+  const tokens = useGame((s) => s.tokens)
+  const sold = useGame((s) => s.sold)
+  const hasPlasma = useGame((s) => (s.inventory.plasma ?? 0) > 0)
+  const buy = useGame((s) => s.buy)
+  const btn = useFocusOnMount<HTMLButtonElement>()
+  return (
+    <div className="veil" onClick={close}>
+      <div className="cartel shop" role="dialog" aria-modal="true" aria-label="Marchand" onClick={(e) => e.stopPropagation()}>
+        <div className="shophead">
+          <Pixel rows={MERCHANT} size={72} />
+          <div>
+            <span className="tag">MARCHAND · {STYLES[style].name.toUpperCase()}</span>
+            <span className="cartel-title">{MERCHANTS[style]}</span>
+            <span className="purse">
+              <Pixel rows={SYMBOL_SPRITES.jeton} size={18} /> {tokens} jetons
+            </span>
+          </div>
+        </div>
+        <ul className="invlist">
+          {PRODUCTS.map((p) => {
+            const left = p.stock - (sold[`${station}:${p.id}`] ?? 0)
+            const owned = p.id === 'plasma' && hasPlasma
+            const reason = left <= 0 ? 'Épuisé' : owned ? 'Déjà possédé' : tokens < p.price ? 'Trop cher' : null
+            return (
+              <li key={p.id}>
+                <span className="invicon">{p.item ? <ItemIcon id={p.item} size={40} /> : <Pixel rows={HOURGLASS} size={40} />}</span>
+                <span className="invtext">
+                  <strong>
+                    {p.name} · {p.price} jetons
+                  </strong>
+                  <span>
+                    {p.desc} Stock : {Math.max(0, left)}.
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  className="btn ghost"
+                  disabled={reason !== null}
+                  aria-label={`Acheter ${p.name} pour ${p.price} jetons${reason ? ` (${reason.toLowerCase()})` : ''}`}
+                  onClick={() => buy(station, p.id)}
+                >
+                  {reason ?? 'Acheter'}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+        <button type="button" className="btn" ref={btn} onClick={close}>
+          Au revoir
+        </button>
+      </div>
+    </div>
+  )
+}
+
+const HOURGLASS = ['GGGGGGGG', '.GYYYYG.', '..GYYG..', '...GG...', '...GG...', '..GwYG..', '.GYYYYG.', 'GGGGGGGG']
+
+const SPIN_STOPS = [600, 900, 1200] // arrêt de chaque rouleau (ms)
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+function resultText(r: SpinResult): string {
+  if (r.kind === 'triple') return `Trois ${symbolInfo(r.symbol!).plural} ! +${r.payout} jetons`
+  if (r.kind === 'pair') return `Une paire ${deNoun(symbolInfo(r.symbol!).plural)} : mise remboursée (+${r.payout})`
+  return 'Perdu : la maison garde la mise.'
+}
+
+function SlotDialog() {
+  const close = useGame((s) => s.closeOverlay)
+  const tokens = useGame((s) => s.tokens)
+  const spin = useGame((s) => s.spin)
+  const award = useGame((s) => s.award)
+  const [stake, setStake] = useState(STAKES[0])
+  const [reels, setReels] = useState<SymbolId[]>(['jalapeno', 'robot', 'fusee'])
+  const [stopped, setStopped] = useState(3) // nombre de rouleaux arrêtés
+  const [message, setMessage] = useState('Choisissez une mise puis lancez.')
+  const [last, setLast] = useState<SpinResult | null>(null)
+  const timers = useRef<number[]>([])
+  const btn = useFocusOnMount<HTMLButtonElement>()
+  const spinning = stopped < 3
+
+  // fermer la machine en cours de partie annule les animations (le gain est alors versé tout de suite)
+  const pending = useRef<(() => void) | null>(null)
+  useEffect(
+    () => () => {
+      timers.current.forEach((t) => window.clearTimeout(t))
+      pending.current?.()
+    },
+    [],
+  )
+
+  const onClose = () => {
+    if (!spinning) close()
+  }
+
+  const launch = () => {
+    const res = spin(stake)
+    if (!res) return
+    setLast(null)
+    const settle = () => {
+      pending.current = null
+      setReels(res.reels)
+      setStopped(3)
+      setLast(res)
+      setMessage(resultText(res))
+      if (res.payout > 0) award(res.payout)
+    }
+    pending.current = () => {
+      if (res.payout > 0) award(res.payout)
+    }
+    if (reducedMotion()) return settle()
+    setStopped(0)
+    setMessage('Les rouleaux tournent…')
+    let done = 0 // rouleaux arrêtés
+    const tick = () => {
+      setReels((rs) => rs.map((sym, i) => (i < done ? res.reels[i] : SYMBOLS[(SYMBOLS.findIndex((s) => s.id === sym) + 1 + i) % SYMBOLS.length].id)))
+      timers.current.push(window.setTimeout(tick, 70))
+    }
+    tick()
+    SPIN_STOPS.forEach((ms, i) => {
+      timers.current.push(
+        window.setTimeout(() => {
+          done = i + 1
+          if (i < 2) {
+            setReels((rs) => rs.map((sym, k) => (k <= i ? res.reels[k] : sym)))
+            setStopped(i + 1)
+          } else {
+            timers.current.forEach((t) => window.clearTimeout(t))
+            timers.current = []
+            settle()
+          }
+        }, ms),
+      )
+    })
+  }
+
+  return (
+    <div className="veil" onClick={onClose}>
+      <div className="cartel slotdlg" role="dialog" aria-modal="true" aria-label="Machine à sous du temps" onClick={(e) => e.stopPropagation()}>
+        <span className="tag">MACHINE À SOUS DU TEMPS · JEU SANS ARGENT RÉEL</span>
+        <div className={`reels${last && last.payout > stake ? ' win' : ''}`} aria-hidden="true">
+          {reels.map((sym, i) => (
+            <div key={i} className={`reel${i >= stopped ? ' spin' : ''}`}>
+              <Pixel rows={SYMBOL_SPRITES[sym]} size={64} />
+            </div>
+          ))}
+        </div>
+        <p className="slotmsg" role="status" aria-live="polite">
+          {message}
+        </p>
+        <div className="row stakes" role="group" aria-label="Mise">
+          <span className="purse">
+            <Pixel rows={SYMBOL_SPRITES.jeton} size={18} /> {tokens} jetons
+          </span>
+          {STAKES.map((v) => (
+            <button
+              key={v}
+              type="button"
+              className={`btn ghost${stake === v ? ' on' : ''}`}
+              aria-pressed={stake === v}
+              disabled={spinning}
+              onClick={() => setStake(v)}
+            >
+              Mise {v}
+            </button>
+          ))}
+          <button type="button" className="btn" disabled={spinning || tokens < stake} onClick={launch}>
+            Lancer ({stake})
+          </button>
+        </div>
+        <table className="odds">
+          <caption>Chances par tour (affichées en toute transparence)</caption>
+          <thead>
+            <tr>
+              <th scope="col">Combinaison</th>
+              <th scope="col">Gain</th>
+              <th scope="col">Chance</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ODDS.map((o) => (
+              <tr key={o.id}>
+                <td>
+                  <Pixel rows={SYMBOL_SPRITES[o.id]} size={16} /> ×3 {o.plural}
+                </td>
+                <td>×{o.triple}</td>
+                <td>{pct(o.pTriple, 2)}</td>
+              </tr>
+            ))}
+            <tr>
+              <td>Une paire</td>
+              <td>×{PAIR_MULT}</td>
+              <td>{pct(ODDS.reduce((n, o) => n + o.pPair, 0))}</td>
+            </tr>
+            <tr>
+              <td>Rien</td>
+              <td>×0</td>
+              <td>{pct(P_LOSE)}</td>
+            </tr>
+          </tbody>
+        </table>
+        <span className="cartel-meta">
+          Retour moyen ≈ {pct(RTP)} de la mise : sur la durée, la maison garde ≈ {pct(1 - RTP)}.
+        </span>
+        <button type="button" className="btn" ref={btn} disabled={spinning} onClick={onClose}>
+          Quitter la machine
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function PauseDialog() {
+  const close = useGame((s) => s.closeOverlay)
+  const reset = useGame((s) => s.reset)
+  const openLeaderboard = useGame((s) => s.openLeaderboard)
+  const scanlines = useGame((s) => s.scanlines)
+  const setScanlines = useGame((s) => s.setScanlines)
+  const btn = useFocusOnMount<HTMLButtonElement>()
+  return (
+    <div className="veil" onClick={close}>
+      <div className="cartel pause" role="dialog" aria-modal="true" aria-label="Pause" onClick={(e) => e.stopPropagation()}>
+        <span className="tag">PAUSE · LE CHRONOMÈTRE EST ARRÊTÉ</span>
+        <span className="cartel-title">Musée-labyrinthe</span>
+        <label className="check">
+          <input type="checkbox" checked={scanlines} onChange={(e) => setScanlines(e.target.checked)} />
+          Lignes de balayage (effet CRT)
+        </label>
+        <div className="settings-row">
+          <SoundSettingsForm />
+          <MascotSettingsForm />
+        </div>
+        <span className="cartel-meta">Portes du temps : leur badge change toutes les 3 s (calme, miroir, téléport, saut ±).</span>
+        <span className="cartel-meta">Jetons : fiches lues, nouvelles ailes, passages dérobés. Jeu sans argent réel.</span>
+        <span className="cartel-meta">H ou Ctrl+K : appeler le général Jalo (indice, aide)</span>
+        <span className="cartel-meta">M : carte · I : inventaire · F / clic droit : viser · Retour arrière : demi-tour · S : son · Échap : pause</span>
+        <div className="row">
+          <button type="button" className="btn ghost" onClick={() => openLeaderboard()}>
+            Classement
+          </button>
+          <button type="button" className="btn ghost" onClick={reset}>
+            Abandonner
+          </button>
+          <button type="button" className="btn" ref={btn} onClick={close}>
+            Reprendre
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function Overlays() {
+  const overlay = useGame((s) => s.overlay)
+  if (!overlay) return null
+  switch (overlay.type) {
+    case 'cartel':
+      return <CartelDialog article={overlay.article} />
+    case 'map':
+      return <MapDialog />
+    case 'leaderboard':
+      return <LeaderboardDialog highlight={overlay.highlight} />
+    case 'pause':
+      return <PauseDialog />
+    case 'inventory':
+      return <InventoryDialog />
+    case 'intro':
+      return <IntroDialog id={overlay.id} />
+    case 'shop':
+      return <ShopDialog station={overlay.station} />
+    case 'slot':
+      return <SlotDialog />
+    case 'breakout':
+      return <BreakoutDialog />
+  }
+}
+
