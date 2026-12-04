@@ -12,6 +12,7 @@ import { JaloStage } from './Jalo'
 import { ColonelStage } from './Quiz'
 import { Walls } from './Walls'
 import { mediaUrl } from '../media'
+import { popImage } from '../data/popculture'
 
 // Champ de vision resserré (zoom) : la souris fait pivoter le regard sur toute l'image.
 const ZOOM = 1.3
@@ -43,12 +44,13 @@ function Cue({ h, icon }: { h: Hotspot; icon: IconName }) {
 
 /** Tableau accroché au mur gauche du salon de jeu : celui du décor est coupé par le bord de l'image. */
 function SalonPainting({ h }: { h: Extract<Hotspot, { kind: 'examine' }> }) {
-  const img = h.article.chapters?.[0]?.paragraphs[0]?.image
+  const first = h.article.items?.[0]
+  const img = first ? popImage(h.article.year, first.title) : h.article.chapters?.[0]?.paragraphs[0]?.image && `musee/${h.article.chapters[0].paragraphs[0].image}`
   return (
     <div className="painting" style={{ left: h.rect.x, top: h.rect.y, width: h.rect.w, height: h.rect.h }} aria-hidden="true">
       <div className="painting-canvas">
         <span>{h.article.year}</span>
-        {img && <img src={mediaUrl(`musee/${img}`)} alt="" onError={(e) => (e.currentTarget.hidden = true)} />}
+        {img && <img src={mediaUrl(img)} alt="" onError={(e) => (e.currentTarget.hidden = true)} />}
       </div>
     </div>
   )

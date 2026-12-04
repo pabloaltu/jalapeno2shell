@@ -3,7 +3,7 @@ import type { Article, ArticleKind, ItemId, StyleId, View, WingId } from '../dat
 import { ODDS, PAIR_MULT, P_LOSE, RTP, STAKES, SYMBOLS, deNoun, pct, symbolInfo, type SpinResult, type SymbolId } from '../data/casino'
 import { INTROS, ITEMS, PRODUCTS, WEAPONS, type IntroId } from '../data/items'
 import type { EventChapter } from '../data/events'
-import type { PopItem } from '../data/popculture'
+import { popImage, type PopItem } from '../data/popculture'
 import { EGGS, EGG_LIST } from '../data/eggs'
 import { STYLES, WING_LIST } from '../data/wings'
 import { mediaUrl } from '../media'
@@ -124,6 +124,8 @@ function CartelItems({ year, items }: { year: number; items: PopItem[] }) {
           <span className="pop-year">{year}</span>
           <span className="pop-tag">{it.tag}</span>
           <span className="pop-glyph">{POP_GLYPH[it.tag] ?? '★'}</span>
+          {/* vignette pixel art du bucket S3 ; tant qu'elle n'y est pas, la carte dessinée en CSS reste visible */}
+          <img className="pop-img" src={mediaUrl(popImage(year, it.title))} alt="" width={320} height={320} onError={(e) => (e.currentTarget.hidden = true)} />
         </div>
         <div className="pop-body">
           <span className="cartel-badge">{it.tag}</span>
