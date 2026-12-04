@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "server": "node server/index.ts",
     "build": "tsc -b && vite build",
+    "start": "npm run build && node server/index.ts",
     "lint": "oxlint",
     "preview": "vite preview"
   },
@@ -22,5 +24,8 @@
     "oxlint": "^1.94.0",
     "typescript": "~7.0.2",
     "vite": "^8.4.0"
+  },
+  "engines": {
+    "node": ">=23.6"
   }
 }

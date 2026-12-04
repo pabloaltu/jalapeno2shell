@@ -3,6 +3,7 @@ import { EVENTS } from '../data/events'
 import { ARCADE_CLEAR_MS, ARCADE_CLEAR_TOKENS, TOKENS_BRICK } from '../data/items'
 import { PAL, SYMBOL_SPRITES } from '../data/sprites'
 import { WING_LIST } from '../data/wings'
+import { sfx } from '../sound'
 import { useGame } from '../store'
 
 // « Casse-site » (défi Capgemini) : un casse-briques détourné. Le mur à casser est la frise
@@ -156,6 +157,7 @@ export function BreakoutDialog() {
 
     const hitBrick = (b: Brick) => {
       b.hp--
+      sfx('brick')
       if (b.hp > 0) return
       g.bricks = g.bricks.filter((x) => x !== b)
       g.speed = Math.min(SPEED_MAX, g.speed + SPEED_STEP)
@@ -183,6 +185,7 @@ export function BreakoutDialog() {
       g.drops = g.drops.filter((d) => {
         if (d.y > H) return false
         if (d.y >= PADDLE_Y - 8 && d.y <= PADDLE_Y + PADDLE_H && Math.abs(d.x - g.paddleX) <= pw / 2 + 10) {
+          sfx('bonus')
           if (d.power === 'large') {
             g.largeUntil = g.now + LARGE_MS
             setTicker('Bonus : raquette élargie')
@@ -206,13 +209,16 @@ export function BreakoutDialog() {
           if (ball.x < BALL_R) {
             ball.x = BALL_R
             ball.vx = Math.abs(ball.vx)
+            sfx('bounce')
           } else if (ball.x > W - BALL_R) {
             ball.x = W - BALL_R
             ball.vx = -Math.abs(ball.vx)
+            sfx('bounce')
           }
           if (ball.y < BALL_R) {
             ball.y = BALL_R
             ball.vy = Math.abs(ball.vy)
+            sfx('bounce')
           }
           // raquette : l'angle de rebond dépend du point d'impact
           if (ball.vy > 0 && ball.y + BALL_R >= PADDLE_Y && ball.y - BALL_R <= PADDLE_Y + PADDLE_H && Math.abs(ball.x - g.paddleX) <= pw / 2 + BALL_R) {
@@ -221,6 +227,7 @@ export function BreakoutDialog() {
             ball.vx = Math.sin(a) * g.speed
             ball.vy = -Math.cos(a) * g.speed
             ball.y = PADDLE_Y - BALL_R
+            sfx('paddle')
           }
           for (const b of g.bricks) {
             const cx = Math.max(b.x, Math.min(ball.x, b.x + BW))
@@ -245,6 +252,7 @@ export function BreakoutDialog() {
         if (g.balls.length === 0 && g.status === 'playing') {
           g.lives--
           setLives(g.lives)
+          sfx('lifeLost')
           g.drops = []
           if (g.lives <= 0) {
             setGameStatus('lost')

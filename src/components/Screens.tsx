@@ -75,8 +75,16 @@ export function EndScreen() {
         <p className="final-time" aria-label={`Temps : ${formatTime(result.ms)}`}>
           {formatTime(result.ms)}
         </p>
+        <p className="final-score">
+          <span className="tag">SCORE</span> {result.score.toLocaleString('fr-FR')}
+        </p>
+        <p className="cartel-meta" role="status" aria-live="polite">
+          {result.online === null
+            ? 'Envoi au classement…'
+            : `${result.online ? 'Classement en ligne' : 'Serveur injoignable : classement local'} · rang n°${result.rank} au score, n°${result.rankTime} au temps, sur ${result.total} partie${(result.total ?? 0) > 1 ? 's' : ''}`}
+        </p>
         <p className="cartel-meta">
-          Rang n°{result.rank} · {result.rooms} salles sur {total} · {result.clicks} actions · {result.tokens} jetons · {result.doors} porte(s) du temps
+          {result.rooms} salles sur {total} · {result.clicks} actions · {result.tokens} jetons · {result.doors} porte(s) du temps
         </p>
         <div className="row">
           <button type="button" className="btn ghost" onClick={() => openLeaderboard(result.at)}>

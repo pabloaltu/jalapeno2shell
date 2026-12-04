@@ -58,6 +58,9 @@ venv/
 .env.*
 !.env.example
 
+# --- Classement (base SQLite locale) ---
+server/data/
+
 # --- Logs / temp ---
 *.log
 *.tmp

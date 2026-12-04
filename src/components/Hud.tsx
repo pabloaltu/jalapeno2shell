@@ -3,6 +3,7 @@ import { ITEMS } from '../data/items'
 import { useGame } from '../store'
 import { Icon } from './Icon'
 import { ItemIcon } from './ItemIcon'
+import { MuteButton } from './SoundSettings'
 import { Pixel } from './Pixel'
 import { SYMBOL_SPRITES } from '../data/sprites'
 
@@ -115,6 +116,7 @@ export function Hud() {
             <rect x="11" y="2" width="4" height="14" fill="currentColor" />
           </svg>
         </button>
+        <MuteButton />
         <div className="plate">
           <span className="tag">{view.tag}</span>
           <span className="room-title">{view.title}</span>
