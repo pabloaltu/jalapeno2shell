@@ -60,17 +60,23 @@ Formats servis : png, jpg, gif, webp, avif, svg, ico, mp3, ogg, wav, m4a, mp4, w
   Déjà envoyées dans `preprod/musee/` ; avant la mise en prod, envoyer aussi dans `prod/` :
   `rclone copy esiea:jalapeville-media/preprod/musee esiea:jalapeville-media/prod/musee --progress`.
 
-## Page de garde et Sphinx
+## Page de garde et colonel
 
 - La **page de garde** (`CoverScreen` dans `src/components/Screens.tsx`) s'affiche avant la saisie du nom ;
   ses textes sont dans `src/data/cover.ts`. Le bouton « Règles » de l'accueil la rouvre.
-- Le **Sphinx**, père de Jalapeño, garde la porte de la salle « Sortie » : il pose une question sur la visite
-  (`src/data/sphinx.ts`), le joueur répond en texte libre, et **une IA juge si la réponse est concevable**.
-  Réponse refusée : +5 s et nouvelle question. Le chronomètre est arrêté pendant la rencontre.
-- Le jugement se fait côté serveur (`server/sphinx.ts`, route `POST /api/sphinx`) avec le LLM d'esiea.cloud
-  (modèle `gemma4`, hébergé dans l'école). La clé est le secret GitHub `ESIEA_LLM_KEY` : la CI la dépose
-  dans `/etc/jalapeville/<env>.secrets.env` à chaque déploiement. Elle ne doit jamais être mise dans le front.
-  Sans clé ou si l'IA est muette, le jeu juge lui-même par mots-clés (`localJudge`) : la sortie n'est jamais bloquée.
+- Le **colonel** (Grand Quiz) barre la porte de la salle « Sortie » et une porte au milieu du musée. Il pose des
+  questions à quatre réponses sur le musée, de plus en plus difficiles : 7 à la sortie, 4 à la porte du milieu.
+  **L'IA les invente** au début de chaque quiz (`POST /api/colonel/quiz`, une seule requête IA, `server/colonel.ts`),
+  à partir du contenu du musée (ailes, salles d'événements) en privilégiant les salles déjà vues par le joueur.
+  Le serveur valide chaque question et remélange les réponses. Si l'IA est muette (pas de clé, erreur, délai),
+  le jeu tire des questions au hasard dans les mêmes données (`src/data/colonel.ts`) : le quiz fonctionne toujours.
+  Mauvaise réponse : +5 s et nouveau quiz. Gagner ouvre la porte. Le chronomètre est arrêté pendant le quiz.
+  `src/colonel.ts` pilote l'écran de `src/quiz.ts` ; l'affichage est dans `Quiz.tsx`.
+- Les deux jokers : **50 : 50** (local) et **Appel à Jalo** (`POST /api/colonel`) : l'IA choisit parmi les réponses
+  restantes, sans connaître la bonne ; Jalo peut se tromper. Sans IA, Jalo répond « de tête » (`localJalo`).
+- Modèle `gemma4`, hébergé dans l'école. La clé est le secret GitHub `ESIEA_LLM_KEY` : la CI la dépose dans
+  `/etc/jalapeville/<env>.secrets.env` à chaque déploiement. Elle ne doit jamais être mise dans le front.
+  Budget : un quiz coûte une requête (≈ 1 000 jetons) + une par appel à Jalo ; limité à 6 quiz par minute et par adresse.
 - Pour tester en local : renseigner `ESIEA_LLM_KEY` dans `.env` (demander la clé à l'équipe),
   puis `npm run server` et `npm run dev`.
 
