@@ -1,11 +1,12 @@
 # CI/CD : build + déploiement sur vm-web.
-#   main                  → prod     https://jalapeville.on.esiea.cloud
-#   feat/init-vite-museum → pré-prod http://94.143.228.138:37194
+#   main    → prod     https://jalapeville.on.esiea.cloud
+#   preprod → pré-prod http://94.143.228.138:37194
+# (feat/init-vite-museum ne déploie plus : la pré-prod vient de la branche preprod)
 name: Deploy
 
 on:
   push:
-    branches: [main, feat/init-vite-museum]
+    branches: [main, preprod]
   workflow_dispatch:
 
 concurrency:
