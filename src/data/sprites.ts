@@ -76,31 +76,3 @@ export const SYMBOL_SPRITES: Record<SymbolId, string[]> = {
   robot: ['...BB...', '.GGGGGG.', '.GWWWWG.', '.GbWWbG.', '.GWWWWG.', '.GGrrGG.', 'GGWWWWGG', '.GW..WG.'],
   fusee: ['...WW...', '..WWWW..', '..WBBW..', '..WWWW..', '..WWWW..', '.rWWWWr.', 'rr.YY.rr', '...YY...'],
 }
-
-// Le Sphinx, père de Jalapeño : gardien de la sortie. Décrit par sa moitié gauche, puis reflété.
-const mirror = (half: string[]) => half.map((r) => r + [...r].reverse().join(''))
-export const SPHINX = mirror([
-  '......GGGGGG',
-  '....GGccCccc',
-  '...GccYccYcc',
-  '..GcYcccccYc',
-  '..GcYGGGGGGG',
-  '.GccYGSSSSSS',
-  '.GcYcGSSbbSS',
-  '.GcYcGSSSSSS',
-  '.GcYcGSSSSSg',
-  '.GcYcGSSSSrr',
-  '.GcYcGGSSSSS',
-  '.GcYccGGSSSS',
-  'GcYccccGGYYY',
-  'GcYcccGOGYOY',
-  'GcYccGOOOGYY',
-  'GGcYGOOOOOGG',
-  'GOGGOOOOOOOO',
-  'GOOGOOOOOOOO',
-  'GOOOGOOOOOOO',
-  'GOOOOGOOOOOO',
-  'GOOOOOGGGGGG',
-  'GOOOOOOOOOGG',
-  'GGGGGGGGGGGG',
-])
