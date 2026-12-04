@@ -507,15 +507,6 @@
 .mapdlg .btn {
   align-self: flex-end;
 }
-.maplist {
-  list-style: none;
-  align-self: stretch;
-  font-size: 16px;
-  color: var(--muted);
-}
-.maplist li[aria-current='location'] {
-  color: var(--gold-light);
-}
 
 /* ---------- Animations réduites ---------- */
 @media (prefers-reduced-motion: reduce) {
@@ -782,19 +773,7 @@
   font-weight: 700;
 }
 
-/* ---------- Carte complète ---------- */
-.mapgrid {
-  display: grid;
-  grid-template-columns: repeat(2, auto);
-  gap: 14px 20px;
-}
-.mapwing {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px;
-  border: 3px solid var(--border);
-}
+/* ---------- Lecteurs d'écran ---------- */
 .sr-only {
   position: absolute;
   width: 1px;
@@ -1469,22 +1448,6 @@
   min-height: 38px;
   padding: 0 12px;
   font-size: 14px;
-}
-.mascot-menu {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: 400px;
-}
-.mascot-menu .tag {
-  color: #704614;
-}
-.mascot-menu .mascot-actions {
-  margin-top: 0;
-}
-.mascot-menu > .btn {
-  align-self: flex-end;
-  min-height: 36px;
 }
 .mascot-settings {
   display: flex;
