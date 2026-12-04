@@ -45,6 +45,27 @@ function CartelDialog({ article }: { article: Article }) {
   )
 }
 
+// Symboles des salles sur la carte, selon ce qu'on peut y faire.
+const MAP_MARKS = [
+  { glyph: 'E', label: 'entrée' },
+  { glyph: '$', label: 'marchand' },
+  { glyph: '7', label: 'machine à sous' },
+  { glyph: '♠', label: 'blackjack' },
+  { glyph: 'J', label: 'bureau du général' },
+  { glyph: 'S', label: 'sortie' },
+] as const
+function roomMark(v: View, entry: string) {
+  const glyph =
+    v.id === entry ? 'E'
+    : v.hotspots.some((h) => h.kind === 'exit') ? 'S'
+    : v.stations.some((s) => s.kind === 'merchant') ? '$'
+    : v.stations.some((s) => s.kind === 'slot') ? '7'
+    : v.stations.some((s) => s.kind === 'blackjack') ? '♠'
+    : v.host === 'desk' ? 'J'
+    : null
+  return MAP_MARKS.find((m) => m.glyph === glyph) ?? null
+}
+
 // Carte progressive : seulement les salles visitées et les passages empruntés.
 // Elle sert à revenir sur ses pas (chemin du retour en vert), pas à trouver la suite.
 function MapDialog() {
@@ -129,9 +150,17 @@ function MapDialog() {
               strokeWidth={v.id === current ? 4 : 2}
             />
           ))}
-          <text x={cx(museum.views[museum.entry])} y={cy(museum.views[museum.entry]) + S * 0.18} textAnchor="middle" fontFamily="Silkscreen, monospace" fontSize={S * 0.5} fill="#12050c">
-            E
-          </text>
+          {/* ce qu'on trouve dans chaque salle visitée (sauf celle où l'on est : la flèche) */}
+          {rooms
+            .filter((v) => v.id !== current)
+            .map((v) => {
+              const mark = roomMark(v, museum.entry)
+              return mark ? (
+                <text key={`m${v.id}`} x={cx(v)} y={cy(v) + S * 0.22} textAnchor="middle" fontFamily="'Pixelify Sans', monospace" fontWeight={700} fontSize={S * 0.66} fill="#12050c">
+                  {mark.glyph}
+                </text>
+              ) : null
+            })}
           <polygon
             points={`0,${-r} ${r * 0.85},${r * 0.75} ${-r * 0.85},${r * 0.75}`}
             transform={`translate(${cx(here)} ${cy(here)}) rotate(${here.heading * 90})`}
@@ -145,7 +174,11 @@ function MapDialog() {
           <span>
             <i className="swatch dashed" /> téléportation
           </span>
-          <span>E : entrée</span>
+          {MAP_MARKS.map((m) => (
+            <span key={m.glyph}>
+              {m.glyph} : {m.label}
+            </span>
+          ))}
           <span>▲ : vous</span>
           {WING_LIST.map((wing) => (
             <span key={wing.id}>
@@ -157,6 +190,7 @@ function MapDialog() {
           {rooms.map((v) => (
             <li key={v.id}>
               {v.tag} : {v.title}
+              {roomMark(v, museum.entry) ? ` (${roomMark(v, museum.entry)!.label})` : ''}
               {v.id === current ? ' (vous êtes ici)' : ''}
             </li>
           ))}
