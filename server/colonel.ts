@@ -1,5 +1,6 @@
 // IA du Grand Quiz du Colonel, avec le LLM d'esiea.cloud (API compatible OpenAI) :
-//   POST /api/colonel/quiz { count, years }  → { questions: [{ text, answers[4], correct }], source: 'ia' }
+//   POST /api/colonel/quiz { count, years, strict }  → { questions: [{ text, answers[4], correct }], source: 'ia' }
+//     strict (porte du milieu) : questions limitées aux années déjà visitées (`years`) ;
 //     le colonel invente ses questions sur le musée (une seule requête IA par quiz) ;
 //   POST /api/colonel { question, choices: [{ letter, text }] } → { letter, comment, source: 'ia' }
 //     joker « Appel à Jalo » : le général Jalo choisit une réponse.
@@ -12,7 +13,7 @@
 // Le client n'envoie que la question et les propositions restantes : la bonne réponse reste dans
 // la tête de Jalo, qui connaît le musée (museumReference) mais peut se tromper, comme un vrai ami.
 
-import { CHOICE_MAX, LETTERS, QUESTION_MAX, QUIZ_LENGTH_DOOR, QUIZ_LENGTH_EXIT, museumReference, type Choice } from '../src/data/colonel.ts'
+import { CHOICE_MAX, LETTERS, QUESTION_MAX, QUIZ_LENGTH_DOOR, QUIZ_LENGTH_EXIT, mentionsUnseenEvent, museumReference, onlySeenYears, type Choice } from '../src/data/colonel.ts'
 import { EVENTS } from '../src/data/events.ts'
 
 const BASE_URL = (process.env.LLM_BASE_URL ?? 'https://llm.esiea.cloud/v1').replace(/\/+$/, '')
@@ -95,6 +96,7 @@ export async function askJalo(call: JaloCall): Promise<{ letter: string; comment
 export interface QuizCall {
   count: number
   years: number[] // salles d'événements déjà vues par le joueur (fiches lues d'abord), pour y puiser les questions
+  strict: boolean // porte du milieu : ne rien demander sur ce que le joueur n'a pas encore traversé
 }
 
 export interface GeneratedQuestion {
@@ -109,12 +111,12 @@ export function parseQuizCall(v: unknown): QuizCall | null {
   const b = v as Record<string, unknown>
   if (b.count !== QUIZ_LENGTH_DOOR && b.count !== QUIZ_LENGTH_EXIT) return null
   const years = Array.isArray(b.years) ? b.years.filter((y): y is number => typeof y === 'number' && Number.isInteger(y) && !!EVENTS[y]) : []
-  return { count: b.count, years: [...new Set(years)].slice(0, 12) }
+  return { count: b.count, years: [...new Set(years)].slice(0, 41), strict: b.strict === true && years.length > 0 }
 }
 
-const QUIZ_SYSTEM = `Tu es le colonel, gardien des portes du musée de Jalapeville (un jeu pixel-art sur quarante ans d'innovation, 2006 à 2046). Tu inventes un quiz à choix multiple pour un visiteur.
-Voici TOUT ce que le musée contient :
-${museumReference()}
+const quizSystem = (only?: number[]) => `Tu es le colonel, gardien des portes du musée de Jalapeville (un jeu pixel-art sur quarante ans d'innovation, 2006 à 2046). Tu inventes un quiz à choix multiple pour un visiteur.
+${only ? 'Voici TOUT ce que le visiteur a déjà vu (ne pose AUCUNE question sur autre chose, ni sur des années plus tardives) :' : 'Voici TOUT ce que le musée contient :'}
+${museumReference(only)}
 
 Règles :
 - Pose uniquement des questions dont la réponse se déduit des informations ci-dessus (ailes, années, titres des salles). N'invente aucun fait.
@@ -174,7 +176,7 @@ export async function generateQuiz(call: QuizCall): Promise<GeneratedQuestion[]>
       temperature: 0.8, // de la variété d'un quiz à l'autre
       reasoning_effort: 'none',
       messages: [
-        { role: 'system', content: QUIZ_SYSTEM },
+        { role: 'system', content: quizSystem(call.strict ? call.years : undefined) },
         { role: 'user', content: `Invente ${call.count} questions.\n<annees_visitees>${visited}</annees_visitees>` },
       ],
     }),
@@ -182,5 +184,11 @@ export async function generateQuiz(call: QuizCall): Promise<GeneratedQuestion[]>
   })
   if (!res.ok) throw new Error(`LLM ${res.status} ${(await res.text()).slice(0, 200)}`)
   const data = (await res.json()) as ChatResponse
-  return parseGenerated(data.choices?.[0]?.message?.content ?? '', call.count)
+  const questions = parseGenerated(data.choices?.[0]?.message?.content ?? '', call.count)
+  if (!call.strict) return questions
+  // porte du milieu : on écarte ce qui parle d'années pas encore visitées (le client complète au besoin)
+  const seen = new Set(call.years)
+  const fair = questions.filter((q) => onlySeenYears(q.text, seen) && !mentionsUnseenEvent(q.text, seen))
+  if (fair.length === 0) throw new Error('Aucune question sur les salles visitées')
+  return fair
 }

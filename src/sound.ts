@@ -1,8 +1,6 @@
-// Son du musée (défi Lasergame : bande son libre de droits). Tout est synthétisé en direct
-// avec Web Audio : effets 8-bit et musique générée, propre à chaque aile. Aucun fichier
-// audio, donc aucun droit à céder. Le jeu reste entièrement jouable sans le son.
+// Son du musée. Les effets 8-bit sont synthétisés en direct avec Web Audio ; la musique de fond
+// est une piste en boucle (public/assets/audio). Le jeu reste entièrement jouable sans le son.
 import { create } from 'zustand'
-import type { StyleId } from './data/views'
 
 // ---------- Réglages (enregistrés) ----------
 interface SoundSettings {
@@ -58,7 +56,7 @@ let sfxBus: GainNode
 let musicBus: GainNode
 let noiseBuf: AudioBuffer
 
-const MUSIC_LEVEL = 0.22 // la musique reste discrète sous les effets
+const MUSIC_LEVEL = 0.45 // la musique reste sous les effets
 const SFX_LEVEL = 0.6
 
 function applyVolumes() {
@@ -85,9 +83,10 @@ export function unlockAudio(): AudioContext | null {
     const data = noiseBuf.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
     applyVolumes()
-    window.setInterval(scheduleMusic, 25)
+    startTrack()
   }
-  if (ctx.state === 'suspended') void ctx.resume()
+  if (ctx.state === 'suspended') void ctx.resume().then(syncMusic)
+  syncMusic()
   return ctx
 }
 
@@ -237,66 +236,34 @@ export function sfx(name: SfxName) {
   SFX[name]()
 }
 
-// ---------- Musique générée ----------
-// Chaque aile a son mode, son tempo et son timbre ; la mélodie est improvisée à partir de la
-// gamme sur une suite d'accords, donc elle ne se répète jamais tout à fait.
-interface Theme {
-  bpm: number
-  root: number // fréquence de la tonique
-  scale: number[] // demi-tons
-  chords: number[] // fondamentales des accords, une par mesure (demi-tons)
-  lead: OscillatorType
-  density: number // probabilité d'une note de mélodie par croche
-}
-export type MusicTheme = StyleId
-const THEMES: Record<MusicTheme, Theme> = {
-  passage: { bpm: 66, root: 196, scale: [0, 3, 7, 10, 12], chords: [0, 5, 3, 7], lead: 'sine', density: 0.25 },
-  musee: { bpm: 84, root: 220, scale: [0, 3, 5, 7, 10], chords: [0, 8, 3, 10], lead: 'triangle', density: 0.45 },
-  moderne: { bpm: 104, root: 261.6, scale: [0, 2, 4, 7, 9], chords: [0, 9, 5, 7], lead: 'square', density: 0.5 },
-  futur: { bpm: 120, root: 293.7, scale: [0, 2, 3, 5, 7, 9, 10], chords: [0, 10, 5, 3], lead: 'square', density: 0.65 },
-  ruines: { bpm: 66, root: 246.9, scale: [0, 2, 4, 6, 8, 10], chords: [0, 6, 2, 8], lead: 'sine', density: 0.3 }, // désolation : gamme par tons
-}
+// ---------- Musique ----------
+// Une seule piste, « Clockwork Castle Gambit », jouée en boucle sur tout le jeu (accueil compris).
+// Elle passe par le bus musique : le réglage de volume et la coupure du son s'appliquent.
+// Lancée au premier geste du joueur (règle des navigateurs), mise en pause quand l'onglet est caché.
+const MUSIC_URL = `${import.meta.env.BASE_URL}assets/audio/clockwork-castle-gambit.mp3`
+let track: HTMLAudioElement | null = null
+let wanted = true
 
-let theme: Theme | null = null
-let nextTime = 0
-let step = 0
-let melody = 0 // position dans la gamme (marche aléatoire)
-
-const hz = (root: number, semis: number) => root * Math.pow(2, semis / 12)
-
-export function setMusic(name: MusicTheme | null) {
-  const next = name ? THEMES[name] : null
-  if (next === theme) return
-  theme = next
-  step = 0
-  if (ctx) nextTime = ctx.currentTime + 0.1
-}
-
-function scheduleMusic() {
-  if (!ctx || ctx.state !== 'running') return
+function syncMusic() {
+  if (!ctx || !track) return
   const { muted, music } = useSound.getState()
-  if (!theme || muted || music === 0 || document.hidden) {
-    nextTime = ctx.currentTime + 0.1
-    return
-  }
-  const eighth = 60 / theme.bpm / 2
-  if (nextTime < ctx.currentTime - 0.2) nextTime = ctx.currentTime + 0.05 // rattrapage après une pause
-  while (nextTime < ctx.currentTime + 0.15) {
-    const th = theme
-    const bar = Math.floor(step / 8)
-    const chord = th.chords[bar % th.chords.length]
-    const inBar = step % 8
-    // basse : sur les temps 1 et 3, une octave et demie sous la tonique
-    if (inBar === 0 || inBar === 4) tone({ f: hz(th.root / 4, chord), type: 'triangle', d: eighth * 3, v: 0.5, bus: musicBus, at: nextTime })
-    // contretemps léger
-    if (inBar % 2 === 1 && th.density > 0.4) tone({ f: hz(th.root, chord + 7), type: th.lead, d: eighth * 0.5, v: 0.08, bus: musicBus, at: nextTime })
-    // mélodie : petite marche aléatoire dans la gamme
-    if (Math.random() < th.density) {
-      melody = Math.max(0, Math.min(th.scale.length * 2 - 1, melody + Math.floor(Math.random() * 5) - 2))
-      const semis = th.scale[melody % th.scale.length] + 12 * Math.floor(melody / th.scale.length)
-      tone({ f: hz(th.root, semis), type: th.lead, d: eighth * (Math.random() < 0.3 ? 2 : 0.9), v: th.lead === 'square' ? 0.12 : 0.22, bus: musicBus, at: nextTime })
-    }
-    nextTime += eighth
-    step++
-  }
+  const play = wanted && !muted && music > 0 && !document.hidden
+  if (play && track.paused) void track.play().catch(() => {})
+  if (!play && !track.paused) track.pause()
+}
+
+function startTrack() {
+  if (!ctx || track) return
+  track = new Audio(MUSIC_URL)
+  track.loop = true
+  track.preload = 'auto'
+  ctx.createMediaElementSource(track).connect(musicBus)
+  document.addEventListener('visibilitychange', syncMusic)
+  useSound.subscribe(syncMusic)
+}
+
+/** Allume ou éteint la musique de fond (elle reprend où elle s'était arrêtée). */
+export function setMusic(on: boolean) {
+  wanted = on
+  syncMusic()
 }

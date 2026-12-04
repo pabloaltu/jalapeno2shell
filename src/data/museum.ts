@@ -15,6 +15,7 @@
 // branche en cul-de-sac. La disposition change à chaque visite.
 
 import { EVENTS } from './events'
+import { ANNEX_FUN_FACTS, MAIN_FUN_FACTS, POP, POP_FICTION_FROM, type PopItem } from './popculture'
 import { WEAPONS } from './items'
 import { DOOR_CYCLE_MS, DOOR_ORDER } from './doors'
 import { FLOOR, MERCHANT_BAKED, SLOTS, SLOT_BAKED, TABLE_BAKED, THEME_SLOTS, WALLS, type Rel } from './templates'
@@ -87,6 +88,16 @@ interface MainSpec {
 
 const info = (year: number, title: string, meta: string, text: string): Article => ({ year, title, meta, text, kind: 'info' })
 
+// Fiche de culture pop : une page par trouvaille (salles annexes, années sans article).
+const cultureArticle = (year: number, items: PopItem[], title: string, meta: string): Article => ({
+  year,
+  title,
+  meta,
+  text: items.map((i) => `${i.title}. ${i.text}`).join('\n\n'),
+  kind: year >= POP_FICTION_FROM ? 'culture-fiction' : 'culture',
+  items,
+})
+
 function mainSpecs(): MainSpec[] {
   const list: MainSpec[] = [
     {
@@ -121,10 +132,10 @@ function mainSpecs(): MainSpec[] {
         style: w.id,
         year,
         tag: `${w.name.toUpperCase()} · ${year}`,
-        title: ev ? ev.short : `L'an ${year}`,
+        title: ev ? ev.short : (POP[year]?.short ?? `L'an ${year}`),
         article: ev
           ? { year, title: ev.title, meta: `${w.name} · ${year}`, text: ev.text, kind: ev.chapters.every((c) => c.kind === 'reel') ? 'reel' : 'anticipation', chapters: ev.chapters }
-          : { year, title: `Fiche ${year}`, meta: `${w.name} · ${year}`, text: 'Le contenu de cette année sera ajouté prochainement.', kind: 'placeholder' },
+          : cultureArticle(year, POP[year]?.items.slice(0, MAIN_FUN_FACTS) ?? [], POP[year]?.short ?? `${year} en fun facts`, `${w.name} · ${year} · culture pop et fun facts`),
       })
     }
   })
@@ -181,7 +192,9 @@ function tryGenerate(seed: number): Placed[] | null {
       .forEach((i, k) => forced.set(i, SPECIAL[k]))
   }
   for (const wing of shuffle([...WING_LIST]).slice(0, QUIZ_ROOMS)) {
-    const idx = specs.flatMap((s, i) => (s.style === wing.id && !forced.has(i) ? [i] : [])).slice(1, -1)
+    // dans la seconde moitié de l'aile : le colonel n'interroge que sur des salles déjà vues, il en faut assez
+    const all = specs.flatMap((s, i) => (s.style === wing.id ? [i] : []))
+    const idx = all.slice(Math.ceil(all.length / 2), -1).filter((i) => !forced.has(i))
     const at = shuffle(idx)[0]
     if (at !== undefined) forced.set(at, 'quiz')
   }
@@ -332,8 +345,14 @@ function decorate(all: Placed[], shuffle: <T>(a: T[]) => T[], rnd: () => number)
 
   // Objets : une seule trouvaille par salle. Chaque aile a son arme, posée dans ses premières salles.
   const used = new Set<ViewId>()
-  // décor A ou B pour chaque salle
+  // décor A ou B pour chaque salle ; dans une branche annexe, les salles alternent pour ne pas paraître identiques
   for (const p of all) p.decor = rnd() < 0.5 ? 'a' : 'b'
+  const byId0 = new Map(all.map((p) => [p.id, p]))
+  for (const p of all) {
+    const to = p.exits.F
+    const next = !p.spec && to && to !== 'EXIT' ? byId0.get(to) : undefined
+    if (next && !next.spec) next.decor = p.decor === 'a' ? 'b' : 'a'
+  }
 
   // les salles uniques gardent leur décor dégagé : ni objet, ni borne
   for (const p of all) if (SPECIAL.includes(p.template) || p.template === 'quiz') used.add(p.id)
@@ -400,26 +419,41 @@ function themeOf(p: Placed): WingId {
   return next?.id ?? FIRST_WING
 }
 
-// Une annexe expose l'article de l'année de sa salle parente, ou à défaut celui de l'année
-// la plus proche qui en a un. Même année et même titre que la fiche principale : la lire
-// deux fois ne rapporte pas deux fois des jetons (clé `année:titre` dans store.ts).
-const EVENT_YEARS = Object.keys(EVENTS).map(Number)
-function annexArticle(year: number | undefined, parentTitle: string | undefined): Article {
-  const meta = parentTitle ? `Salle annexe · ${parentTitle}` : 'Salle annexe'
-  const near = year === undefined ? undefined : EVENT_YEARS.reduce((a, b) => (Math.abs(b - year) < Math.abs(a - year) ? b : a))
-  const ev = near === undefined ? undefined : EVENTS[near]
-  if (near === undefined || !ev) return { year: year ?? 2026, title: `Annexe${year ? ` ${year}` : ''}`, meta, text: 'Une petite salle à l’écart. Contenu à venir.', kind: 'placeholder' }
-  return {
-    year: near,
-    title: ev.title,
-    meta: near === year ? meta : `${meta} · souvenir de ${near}`,
-    text: ev.text,
-    kind: ev.chapters.every((c) => c.kind === 'reel') ? 'reel' : 'anticipation',
-    chapters: ev.chapters,
+// Les annexes exposent la culture pop de l'année de leur salle parente (mèmes, Internet, jeux, fun facts),
+// une ou deux trouvailles chacune, sans jamais répéter la même : deux annexes à la suite ne se ressemblent
+// plus (avant, elles montraient toutes la fiche de l'année et donnaient l'impression de tourner en boucle).
+// Quand l'année est épuisée, on puise dans l'année voisine la plus proche.
+function annexPool() {
+  const next = new Map<number, number>() // prochain groupe à montrer, par année
+  const groups = (y: number) => {
+    const items = POP[y]?.items ?? []
+    const free = EVENTS[y] ? items : items.slice(MAIN_FUN_FACTS) // la salle principale montre déjà les premières
+    const out: PopItem[][] = []
+    for (let i = 0; i < free.length; i += ANNEX_FUN_FACTS) out.push(free.slice(i, i + ANNEX_FUN_FACTS))
+    return out
+  }
+  const take = (y: number) => {
+    const g = groups(y)
+    const k = next.get(y) ?? 0
+    if (k >= g.length) return null
+    next.set(y, k + 1)
+    return g[k]
+  }
+  return (year: number | undefined, parentTitle: string | undefined): Article => {
+    const meta = parentTitle ? `Salle annexe · ${parentTitle}` : 'Salle annexe'
+    const y0 = year ?? WING_LIST[0].startYear
+    for (let d = 0; d <= LAST_YEAR - WING_LIST[0].startYear; d++) {
+      for (const y of d === 0 ? [y0] : [y0 - d, y0 + d]) {
+        const items = take(y)
+        if (items) return cultureArticle(y, items, items.map((i) => i.title).join(' · '), y === y0 ? `${meta} · culture pop ${y}` : `${meta} · souvenir de ${y}`)
+      }
+    }
+    const items = groups(y0)[0] ?? []
+    return cultureArticle(y0, items, items.map((i) => i.title).join(' · ') || `Annexe ${y0}`, meta)
   }
 }
 
-function toView(p: Placed): View {
+function toView(p: Placed, annexArticle: ReturnType<typeof annexPool>): View {
   const article: Article = p.spec ? p.spec.article : annexArticle(p.year, p.parentTitle)
   const theme = themeOf(p)
   const base = SLOTS[p.template] as Record<string, { rect: Hotspot['rect']; icon: Hotspot['icon'] }>
@@ -444,8 +478,8 @@ function toView(p: Placed): View {
     template: p.template,
     style: p.style,
     year: p.year,
-    tag: isAnnex ? `ANNEXE${p.year ? ` · ${p.year}` : ''}` : p.spec!.tag,
-    title: isAnnex ? 'Salle annexe' : p.spec!.title,
+    tag: isAnnex ? `ANNEXE · ${article.year} · CULTURE POP` : p.spec!.tag,
+    title: isAnnex ? (article.items?.[0]?.title ?? 'Salle annexe') : p.spec!.title,
     hint: p.spec?.hint ?? HINTS[p.template],
     image: asset(p.template === 'quiz' ? `${theme}/quiz-bloquee-${p.decor}` : `${theme}/${p.template}-${p.decor}`),
     imageOpen: p.template === 'quiz' ? asset(`${theme}/quiz-ouverte-${p.decor}`) : undefined,
@@ -470,7 +504,8 @@ export function generateMuseum(seed: number): Museum {
     // au moins 2 vrais raccourcis par musée, sinon on tire un autre labyrinthe
     if (!rooms || rooms.reduce((n, p) => n + p.walls.filter((w) => w.real).length, 0) < 2) continue
     const views: Record<ViewId, View> = {}
-    rooms.forEach((p) => (views[p.id] = toView(p)))
+    const annexArticle = annexPool()
+    rooms.forEach((p) => (views[p.id] = toView(p, annexArticle)))
     return { seed: s, views, entry: 'entree', total: rooms.length }
   }
   throw new Error('Impossible de générer le musée')

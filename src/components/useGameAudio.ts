@@ -7,7 +7,7 @@ import { useGame } from '../store'
 
 const SHOT_SOUND: Partial<Record<ItemId, SfxName>> = { pompe: 'shotgun', laser: 'laser', plasma: 'plasma', piment: 'pepper' }
 
-// Relie le jeu au son : effets sur les événements, musique selon l'aile visitée.
+// Relie le jeu au son : effets sur les événements, musique de fond en boucle.
 export function useGameAudio() {
   // les navigateurs n'autorisent le son qu'après un geste du joueur
   useEffect(() => {
@@ -73,6 +73,9 @@ export function useGameAudio() {
         case 'hint':
           sfx(e.ok ? 'hint' : 'empty')
           break
+        case 'egg':
+          sfx('jackpot')
+          break
       }
     }
     const off = onGameEvent(onEvent)
@@ -82,13 +85,9 @@ export function useGameAudio() {
     }
   }, [])
 
-  // musique : selon la phase et l'aile de la salle
+  // musique : la même piste en boucle sur tout le jeu (accueil, partie, écran de fin)
   const phase = useGame((s) => s.phase)
-  const style = useGame((s) => s.museum.views[s.current].style)
-  useEffect(() => {
-    if (phase === 'playing') setMusic(style)
-    else setMusic('passage')
-  }, [phase, style])
+  useEffect(() => setMusic(true), [])
   useEffect(() => {
     if (phase === 'finished') sfx('fanfare')
   }, [phase])

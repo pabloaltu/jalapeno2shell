@@ -18,34 +18,6 @@ export const PAL: Record<string, string> = {
   S: '#d8a070', // peau
 }
 
-// Marchand au chapeau jalapeño, plateau de marchandises à la main.
-export const MERCHANT = [
-  '.......Cc.......',
-  '......GccG......',
-  '.....GcCccG.....',
-  '....GccccccG....',
-  '...GGGGGGGGGG...',
-  '....GSSSSSSG....',
-  '....GSbSSbSG....',
-  '....GSSSSSSG....',
-  '....GSSrrSSG....',
-  '.....GSSSSG.....',
-  '...GGRRRRRRGG...',
-  '..GRRRRYYRRRRG..',
-  '.GRRRRRYYRRRRRG.',
-  '.GRRrRRRRRRrRRG.',
-  'GSGRRRRRRRRRRGSG',
-  'GSGRRRRRRRRRRGSG',
-  'GOOOOOOOOOOOOOOG',
-  'GOYbOcObOBbOYOOG',
-  'GGGGGGGGGGGGGGGG',
-  '..GRRRRRRRRRRG..',
-  '..GRRRRRRRRRRG..',
-  '..GRRRrRRrRRRG..',
-  '..GRRRRRRRRRRG..',
-  '..GGGG....GGGG..',
-]
-
 export const SLOT_MACHINE = [
   '....GYYYYG....',
   '...GYCCCCYG...',
