@@ -1,7 +1,8 @@
 // Le Grand Quiz du Colonel : état AFFICHÉ par l'écran du quiz.
 //
 // Ce module ne contient volontairement aucune logique de jeu : ni questions, ni bonnes
-// réponses, ni progression. C'est la partie IA qui pilote le quiz. Elle :
+// réponses, ni progression. C'est src/colonel.ts (registerColonel, appelé dans main.tsx)
+// qui pilote le quiz, avec l'IA ou, sans elle, des questions tirées au hasard. Il :
 //   1. enregistre ses rappels avec   useQuiz.getState().register({ start, answer, joker, restart })
 //      start(room)  : le joueur ouvre le quiz dans la salle `room` (poser la 1re question)
 //      answer(i)    : le joueur choisit la réponse i (0 à 3)
@@ -11,9 +12,6 @@
 //   2. met l'écran à jour avec        useQuiz.getState().show({ ... })   (voir QuizView)
 //   3. une fois le quiz gagné, ouvre la porte : useGame.getState().openQuizDoor(room)
 //      (ou affiche phase 'won' : le bouton « Passer la porte » l'ouvre lui-même)
-//
-// Tant qu'aucune IA n'est branchée, l'écran l'indique et le colonel laisse passer le joueur
-// (sinon la visite serait bloquée).
 import { create } from 'zustand'
 
 export type QuizPhase = 'idle' | 'ask' | 'reveal' | 'right' | 'lost' | 'won'
@@ -75,6 +73,3 @@ export const useQuiz = create<QuizState>()((set) => ({
   reset: () => set({ ...EMPTY }),
   register: (handlers) => set({ handlers }),
 }))
-
-/** Vrai si une IA a branché ses rappels. */
-export const quizReady = () => !!useQuiz.getState().handlers.start

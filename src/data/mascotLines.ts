@@ -100,8 +100,6 @@ export const LINES = {
   wake: ['Hein ? Je ne dormais pas, je méditais.'],
 } as const
 
-/** Réplique selon l'aile (les sas et l'entrée prennent le décor de l'aile qui suit). */
-export const forWing = <T,>(lines: Record<WingId, T>, wing: WingId): T => lines[wing]
 
 // Jalo croupier : le même général, à la table de blackjack. Il tutoie, s'emballe, parle de sa cocarde.
 export const CROUPIER = {

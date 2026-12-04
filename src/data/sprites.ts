@@ -18,29 +18,6 @@ export const PAL: Record<string, string> = {
   S: '#d8a070', // peau
 }
 
-export const SLOT_MACHINE = [
-  '....GYYYYG....',
-  '...GYCCCCYG...',
-  'GGGGGGGGGGGGGG',
-  'GRRRRRRRRRRRRG',
-  'GRYYYYYYYYYYRG',
-  'GRRRRRRRRRRRRG',
-  'GRGGGGGGGGGGRG',
-  'GRGWWGWWGWWGRG',
-  'GRGWcGWYGWBGRG',
-  'GRGWWGWWGWWGRG',
-  'GRGGGGGGGGGGRG',
-  'GRRRRRRRRRRRRG',
-  'GRRRRbbbbRRRRG',
-  'GRRRRRRRRRRRRG',
-  'GrrrrrrrrrrrrG',
-  'GRRYRRYRRYRRRG',
-  'GRRRRRRRRRRRRG',
-  'GRRRRRRRRRRRRG',
-  'GGGGGGGGGGGGGG',
-  '.GG........GG.',
-]
-
 export const SYMBOL_SPRITES: Record<SymbolId, string[]> = {
   jalapeno: ['....Cc..', '...cc...', '..cccc..', '.ccCccc.', '.cccccc.', '.ccccc..', '..ccc...', '...c....'],
   jeton: ['..YYYY..', '.YOOOOY.', 'YOYYYYOY', 'YOYOOYOY', 'YOYOOYOY', 'YOYYYYOY', '.YOOOOY.', '..YYYY..'],

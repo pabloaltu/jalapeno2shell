@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { quizReady, useQuiz, type Joker } from '../quiz'
+import { useQuiz, type Joker } from '../quiz'
 import { useGame } from '../store'
 import { JaloSprite } from './Jalo'
 
@@ -45,7 +45,6 @@ export function QuizPanel({ room }: { room: string }) {
   const close = useGame((s) => s.closeOverlay)
   const openQuizDoor = useGame((s) => s.openQuizDoor)
   const q = useQuiz()
-  const ready = quizReady()
   const first = useRef<HTMLButtonElement>(null)
 
   // à l'ouverture : écran remis à zéro, puis l'IA pose sa première question
@@ -93,12 +92,12 @@ export function QuizPanel({ room }: { room: string }) {
         </div>
         <div className="quiz-body">
           <span className="quiz-line" role="status" aria-live="polite">
-            « {ready ? q.line : 'Mes questions ne sont pas encore arrivées, soldat. Pour cette fois, je vous laisse passer.'} »
+            « {q.line} »
           </span>
           <div className="quiz-question">
-            {ready ? q.question || 'Le colonel prépare sa question…' : 'Questions du colonel : pas encore branchées.'}
+            {q.question || 'Le colonel prépare sa question…'}
           </div>
-          {ready && q.answers.length > 0 && q.phase !== 'won' && (
+          {q.answers.length > 0 && q.phase !== 'won' && (
             <div className="quiz-answers">
               {q.answers.slice(0, 4).map((a, i) => (
                 <button
@@ -117,7 +116,7 @@ export function QuizPanel({ room }: { room: string }) {
             </div>
           )}
           <div className="quiz-actions">
-            {ready && q.phase === 'ask' && (
+            {q.phase === 'ask' && (
               <>
                 <button type="button" className="btn" disabled={!q.jokers['5050']} onClick={() => joker('5050')}>
                   50 : 50
@@ -127,13 +126,13 @@ export function QuizPanel({ room }: { room: string }) {
                 </button>
               </>
             )}
-            {ready && q.phase === 'lost' && (
+            {q.phase === 'lost' && (
               <button type="button" className="btn" ref={first} onClick={() => q.handlers.restart?.()}>
                 Recommencer
               </button>
             )}
-            {(q.phase === 'won' || !ready) && (
-              <button type="button" className="btn go" ref={q.phase === 'won' || !ready ? first : undefined} onClick={pass}>
+            {q.phase === 'won' && (
+              <button type="button" className="btn go" ref={first} onClick={pass}>
                 Passer la porte
               </button>
             )}
