@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { COVER } from '../data/cover'
 import { YEARS } from '../data/museum'
-import { MERCHANT, SPHINX, SYMBOL_SPRITES } from '../data/sprites'
+import { MERCHANT, SYMBOL_SPRITES } from '../data/sprites'
 import { formatTime } from '../leaderboard'
 import { NAME_MAX, useGame } from '../store'
 import { Icon } from './Icon'
@@ -69,10 +69,10 @@ export function CoverScreen() {
               ))}
               <li className="trial boss">
                 <span className="trial-icon">
-                  <Pixel rows={SPHINX} size={64} />
+                  <JaloSprite sheet="colonelBloque" scale={0.8} />
                 </span>
                 <span>
-                  <strong>{COVER.trials.sphinx.name}</strong> {COVER.trials.sphinx.text}
+                  <strong>{COVER.trials.exit.name}</strong> {COVER.trials.exit.text}
                 </span>
               </li>
             </ul>
