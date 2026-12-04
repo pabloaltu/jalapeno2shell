@@ -1,14 +1,102 @@
 import { useState, type FormEvent } from 'react'
+import { COVER } from '../data/cover'
 import { YEARS } from '../data/museum'
+import { MERCHANT, SPHINX, SYMBOL_SPRITES } from '../data/sprites'
 import { formatTime } from '../leaderboard'
 import { NAME_MAX, useGame } from '../store'
+import { Icon } from './Icon'
+import { JaloSprite } from './Jalo'
+import { Pixel } from './Pixel'
 
 const BG = `${import.meta.env.BASE_URL}assets/views/musee/couloir-a.png`
+
+const TRIAL_ICON = {
+  murs: <Pixel rows={['GGGGGGGG', 'GgggGggG', 'GgGGgGgG', 'GggGgggG', 'GGgGgGGG', 'GgggGggG', 'GGGGGGGG']} size={34} />,
+  portes: <Icon name="door" size={30} />,
+  marchand: <Pixel rows={MERCHANT} size={34} />,
+  quiz: <JaloSprite sheet="colonelBloque" scale={0.6} />,
+  casino: <Pixel rows={SYMBOL_SPRITES.jalapeno} size={34} />,
+} as const
+
+// Page de garde : ce qu'est le jeu, à quoi il sert, comment y jouer, quelles épreuves l'attendent.
+export function CoverScreen() {
+  const leave = useGame((s) => s.leaveCover)
+  const openLeaderboard = useGame((s) => s.openLeaderboard)
+  return (
+    <div className="screen" style={{ backgroundImage: `url(${BG})` }}>
+      <section className="cartel cover" aria-labelledby="cover-title">
+        <header className="cover-head">
+          <JaloSprite sheet="portrait" scale={1.1} />
+          <div>
+            <span className="tag">{COVER.tag}</span>
+            <h1 className="cartel-title big" id="cover-title">
+              {COVER.title}
+            </h1>
+          </div>
+        </header>
+
+        <div className="cover-grid">
+          <div className="cover-col">
+            <h2 className="cover-h">{COVER.what.title}</h2>
+            <p className="cartel-text">{COVER.what.text}</p>
+            <h2 className="cover-h">{COVER.purpose.title}</h2>
+            <p className="cartel-text">{COVER.purpose.text}</p>
+            <h2 className="cover-h">{COVER.how.title}</h2>
+            <ul className="cover-steps">
+              {COVER.how.steps.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+            <p className="cover-keys" aria-label="Raccourcis clavier">
+              {COVER.how.keys.map(([k, label]) => (
+                <span key={k}>
+                  <kbd>{k}</kbd> {label}
+                </span>
+              ))}
+            </p>
+          </div>
+
+          <div className="cover-col">
+            <h2 className="cover-h">{COVER.trials.title}</h2>
+            <ul className="trials">
+              {COVER.trials.list.map((t) => (
+                <li key={t.id} className="trial">
+                  <span className="trial-icon">{TRIAL_ICON[t.id]}</span>
+                  <span>
+                    <strong>{t.name}</strong> {t.text}
+                  </span>
+                </li>
+              ))}
+              <li className="trial boss">
+                <span className="trial-icon">
+                  <Pixel rows={SPHINX} size={64} />
+                </span>
+                <span>
+                  <strong>{COVER.trials.sphinx.name}</strong> {COVER.trials.sphinx.text}
+                </span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="row">
+          <button type="button" className="btn ghost" onClick={() => openLeaderboard()}>
+            Classement
+          </button>
+          <button type="button" className="btn" autoFocus onClick={leave}>
+            {COVER.start}
+          </button>
+        </div>
+      </section>
+    </div>
+  )
+}
 
 export function StartScreen() {
   const savedName = useGame((s) => s.playerName)
   const enter = useGame((s) => s.enter)
   const openLeaderboard = useGame((s) => s.openLeaderboard)
+  const showCover = useGame((s) => s.showCover)
   const [name, setName] = useState(savedName)
   const [error, setError] = useState(false)
 
@@ -47,6 +135,9 @@ export function StartScreen() {
           </span>
         )}
         <div className="row">
+          <button type="button" className="btn ghost" onClick={showCover}>
+            Règles
+          </button>
           <button type="button" className="btn ghost" onClick={() => openLeaderboard()}>
             Classement
           </button>

@@ -211,13 +211,13 @@ export function Mascot() {
   useEffect(() => {
     const m = useMascot.getState()
     if (phase === 'finished') m.say('Mission accomplie, soldat ! Ton temps est inscrit au classement.', { force: !m.reduced && m.parole !== 'muet', mood: 'cheer' })
-    if (phase === 'start') {
+    if (phase === 'start' || phase === 'cover') {
       m.dismiss()
       m.closeMenu()
     }
   }, [phase])
 
-  if (phase === 'start') return null
+  if (phase === 'start' || phase === 'cover') return null
 
   const live = (
     <div className="sr-only" role="status" aria-live="polite">
