@@ -55,9 +55,11 @@ const EVENT_YEARS = Object.keys(EVENTS).map(Number)
 const wingOfYear = (year: number) => [...WING_LIST].reverse().find((w) => w.startYear <= year) ?? WING_LIST[0]
 
 /** Ce que Jalo « sait » du musée : donné à l'IA du joker, jamais au joueur. */
-export function museumReference(): string {
-  const wings = WING_LIST.map((w) => `- Aile ${w.name} (${w.range}) : ${w.tone}.`).join('\n')
-  const events = EVENT_YEARS.map((y) => `- ${y} (aile ${wingOfYear(y).name}) : ${EVENTS[y].title}.`).join('\n')
+export function museumReference(only?: readonly number[]): string {
+  // `only` : années visitées (porte du milieu) ; on ne décrit alors que les ailes et salles déjà traversées
+  const last = only ? Math.max(START_YEAR, ...only) : END_YEAR
+  const wings = WING_LIST.filter((w) => w.startYear <= last).map((w) => `- Aile ${w.name} (${w.range}) : ${w.tone}.`).join('\n')
+  const events = EVENT_YEARS.filter((y) => !only || only.includes(y)).map((y) => `- ${y} (aile ${wingOfYear(y).name}) : ${EVENTS[y].title}.`).join('\n')
   return `Le musée de Jalapeville couvre quarante ans d’innovation, de ${START_YEAR} à ${END_YEAR}, en quatre ailes.\n${wings}\nSalles d’événements :\n${events}`
 }
 
@@ -83,6 +85,8 @@ interface Ctx {
   rnd: () => number
   used: Set<string> // sujets déjà posés
   years: () => number[] // années d'événements disponibles pour ce tirage (celles que le joueur a vues d'abord)
+  strict: boolean // porte du milieu : seulement ce que le joueur a déjà vu (ailes et salles visitées)
+  wings: typeof WING_LIST // ailes dont on peut parler
 }
 
 type Maker = (c: Ctx) => QuizQuestion | null
@@ -92,11 +96,11 @@ const lastWing = WING_LIST[WING_LIST.length - 1]
 
 const EASY: Maker[] = [
   (c) => {
-    const w = pick(WING_LIST, c.rnd)
+    const w = pick(c.wings, c.rnd)
     return withChoices(`wing-range:${w.id}`, `Quelle aile du musée couvre les années ${w.range} ?`, w.name, wingNames, c.rnd)
   },
   (c) => {
-    const w = pick(WING_LIST, c.rnd)
+    const w = pick(c.wings, c.rnd)
     return withChoices(`wing-tone:${w.id}`, `Dans quelle aile le musée parle-t-il de « ${w.tone} » ?`, w.name, wingNames, c.rnd)
   },
   (c) =>
@@ -106,13 +110,13 @@ const EASY: Maker[] = [
       `${START_YEAR}–${END_YEAR - 10}`,
       `${START_YEAR - 10}–${END_YEAR}`,
     ], c.rnd),
-  (c) => withChoices('fiction', 'Quelle aile est présentée comme de la fiction assumée ?', lastWing.name, wingNames, c.rnd),
+  (c) => (c.wings.includes(lastWing) ? withChoices('fiction', 'Quelle aile est présentée comme de la fiction assumée ?', lastWing.name, wingNames, c.rnd) : null),
 ]
 
 /** Année d'un événement pas encore posé : parmi celles du joueur si possible, sinon n'importe laquelle. */
 const eventYear = (c: Ctx): number | null => {
   const free = c.years().filter((y) => !c.used.has(`event:${y}`))
-  const pool = free.length > 0 ? free : EVENT_YEARS.filter((y) => !c.used.has(`event:${y}`))
+  const pool = free.length > 0 || c.strict ? free : EVENT_YEARS.filter((y) => !c.used.has(`event:${y}`))
   return pool.length > 0 ? pick(pool, c.rnd) : null
 }
 
@@ -141,15 +145,18 @@ const HARD: Maker[] = [
  * Tire `count` questions de difficulté croissante : générales sur les ailes, puis sur les salles
  * d'événements (de préférence celles que le joueur a visitées, fiche lue d'abord), puis les dates.
  */
-export function buildQuiz(count: number, seen: SeenRoom[], rnd: () => number = Math.random): QuizQuestion[] {
+export function buildQuiz(count: number, seen: SeenRoom[], rnd: () => number = Math.random, strict = false): QuizQuestion[] {
   const known = seen.filter((r) => r.onMainPath && r.year !== undefined && EVENTS[r.year])
   const read = known.filter((r) => r.read).map((r) => r.year!)
   const visited = known.map((r) => r.year!)
+  const last = Math.max(START_YEAR, ...seen.filter((r) => r.onMainPath && r.year !== undefined).map((r) => r.year!))
   const ctx: Ctx = {
     rnd,
     used: new Set(),
     // les fiches lues d'abord : le joueur doit pouvoir répondre grâce à ce qu'il a lu
     years: () => (read.some((y) => !ctx.used.has(`event:${y}`)) ? read : visited),
+    strict,
+    wings: strict ? WING_LIST.filter((w) => w.startYear <= last) : WING_LIST,
   }
   const hard = count >= 6 ? 2 : 1
   const easy = Math.min(2, count - hard)
@@ -174,6 +181,21 @@ export function buildQuiz(count: number, seen: SeenRoom[], rnd: () => number = M
     }
   }
   return out
+}
+
+/**
+ * Porte du milieu : la question ne cite-t-elle que des années déjà visitées ?
+ * (Les réponses peuvent proposer d'autres années comme leurres, pas la question.)
+ */
+export function onlySeenYears(text: string, seen: ReadonlySet<number>): boolean {
+  const years = text.match(/\b20[0-4]\d\b/g) ?? []
+  return years.every((y) => seen.has(Number(y)) || Number(y) < START_YEAR || Number(y) > END_YEAR)
+}
+
+/** Question qui parle d'une salle ou d'une aile pas encore visitée (titre d'événement cité dans la question). */
+export function mentionsUnseenEvent(text: string, seen: ReadonlySet<number>): boolean {
+  const t = text.toLowerCase()
+  return EVENT_YEARS.some((y) => !seen.has(y) && (t.includes(EVENTS[y].short.toLowerCase()) || t.includes(EVENTS[y].title.toLowerCase())))
 }
 
 // ---------- Appel à Jalo ----------

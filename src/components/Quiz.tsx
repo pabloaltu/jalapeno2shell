@@ -11,6 +11,7 @@ export function ColonelStage() {
   const room = useGame((s) => s.current)
   const done = useGame((s) => s.quizDone.includes(s.current))
   const openQuiz = useGame((s) => s.openQuiz)
+  const asking = useGame((s) => s.overlay?.type === 'quiz') // le colonel parle déjà dans l'écran du quiz
   if (done) {
     return (
       <div className="colonel colonel-open" aria-hidden="true">
@@ -32,7 +33,7 @@ export function ColonelStage() {
       >
         <JaloSprite sheet="colonelBloque" scale={3} play duration={0.9} />
       </button>
-      <div className="jalo-say">Halte ! Personne ne passe sans répondre.</div>
+      {!asking && <div className="jalo-say">Halte ! Personne ne passe sans répondre.</div>}
     </div>
   )
 }
