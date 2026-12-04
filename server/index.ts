@@ -5,6 +5,7 @@
 // Au démarrage, les migrations en attente (server/migrations) sont appliquées.
 //
 //   GET  /api/health
+//   GET  /api/media/<chemin>                  → fichier du bucket S3 (voir server/media.ts)
 //   GET  /api/scores?by=score|time&limit=10   → { entries, total }
 //   POST /api/scores { name, ms, rooms, clicks, tokens, doors, seed? } → { id, rank, total, score }
 //
@@ -17,6 +18,7 @@ import { fileURLToPath } from 'node:url'
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise'
 import { computeScore } from '../src/score.ts'
 import { createPool, dbConfig } from './db.ts'
+import { mediaEnabled, serveMedia } from './media.ts'
 import { migrate } from './migrate.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -127,8 +129,9 @@ const publicEntry = (r: Row, rank: number) => ({ id: r.id, rank, name: r.name, m
 async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
   if (url.pathname === '/api/health') {
     await db.query('SELECT 1')
-    return send(res, 200, { ok: true })
+    return send(res, 200, { ok: true, media: mediaEnabled() })
   }
+  if (url.pathname.startsWith('/api/media/')) return serveMedia(req, res, url.pathname.slice('/api/media/'.length))
   if (url.pathname !== '/api/scores') return send(res, 404, { error: 'Introuvable' })
 
   if (req.method === 'GET') {
