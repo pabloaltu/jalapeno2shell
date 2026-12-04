@@ -9,6 +9,7 @@ import { Icon } from './Icon'
 import { ItemIcon } from './ItemIcon'
 import { useMascot } from '../mascot'
 import { JaloStage } from './Jalo'
+import { ColonelStage } from './Quiz'
 import { Walls } from './Walls'
 
 // Champ de vision resserré (zoom) : la souris fait pivoter le regard sur toute l'image.
@@ -98,12 +99,13 @@ export function Scene() {
   const pointer = useRef({ x: STAGE.width / 2, y: STAGE.height / 2 }) // dernière position du curseur
   const [fx, setFx] = useState<Fx[]>([])
   const style = STYLES[view.style]
+  const quizOpen = useGame((s) => s.quizDone.includes(s.current)) // porte du colonel ouverte
   // la lanterne s'épuise : la salle s'assombrit sous OIL_DIM %
   const darkness = useGame((s) => (s.oil >= OIL_DIM ? 0 : ((OIL_DIM - s.oil) / OIL_DIM) * 0.85))
 
   // le général Jalo est-il dans le décor de cette salle ? (le coin de l'écran se vide alors)
   useEffect(() => {
-    setOnStage(!!view.host)
+    setOnStage(!!view.host && view.host !== 'colonel')
     return () => setOnStage(false)
   }, [view.host, setOnStage])
 
@@ -209,7 +211,7 @@ export function Scene() {
           <div className={`world${mirrored ? ' mirror' : ''}`}>
           <img
             className="scene-img"
-            src={view.image}
+            src={quizOpen && view.imageOpen ? view.imageOpen : view.image}
             style={{ filter: style.filter }}
             alt={`${view.title} : vue à la première personne, aile ${style.name}`}
             width={STAGE.width}
@@ -249,7 +251,7 @@ export function Scene() {
               </span>
             )
           })}
-          {view.hotspots.map((h) =>
+          {view.hotspots.filter((h) => !(view.host === 'colonel' && !quizOpen && h.kind === 'go')).map((h) =>
             h.kind === 'go' && h.door !== undefined ? (
               <DoorHot key={h.id} h={h} mirrored={mirrored} hinted={hint === h.id} onGo={() => activate(h)} />
             ) : (
@@ -286,7 +288,7 @@ export function Scene() {
                 <span className="lbl">Ramasser : {ITEMS[p.item].name}</span>
               </button>
             ))}
-          {view.host && <JaloStage host={view.host} />}
+          {view.host === 'colonel' ? <ColonelStage /> : view.host && <JaloStage host={view.host} />}
           </div>
         </div>
       </div>
