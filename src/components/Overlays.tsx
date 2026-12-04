@@ -7,6 +7,7 @@ import { fetchBoard, formatTime, type Board, type Entry, type Ranking } from '..
 import { SCORE_RULES } from '../score'
 import { edgeKey, useGame } from '../store'
 import { BlackjackTable } from './Blackjack'
+import { QuizPanel } from './Quiz'
 import { MascotSettingsForm } from './MascotSettings'
 import { SoundSettingsForm } from './SoundSettings'
 import { ItemIcon } from './ItemIcon'
@@ -676,6 +677,8 @@ export function Overlays() {
       return <BlackjackTable />
     case 'sphinx':
       return <SphinxDialog />
+    case 'quiz':
+      return <QuizPanel room={overlay.room} />
   }
 }
 

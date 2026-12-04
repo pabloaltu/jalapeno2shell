@@ -5,11 +5,12 @@ Bienvenue au musée de Jalapeville.
 | Branche | Environnement | URL |
 |---|---|---|
 | `main` | prod | https://jalapeville.on.esiea.cloud |
-| `feat/init-vite-museum` | pré-prod | http://94.143.228.138:37194 |
+| `preprod` | pré-prod | http://94.143.228.138:37194 |
 
 Chaque push sur une de ces branches lance `.github/workflows/deploy.yml` : lint, build,
 envoi du code sur vm-web, migrations MySQL, redémarrage de l'API, publication du front.
-Pour passer en prod : pull request de `feat/init-vite-museum` vers `main`.
+Pour passer en prod : pull request de `preprod` vers `main`.
+Les branches de fonctionnalités se mergent d'abord dans `preprod`.
 
 ## Développement local
 
