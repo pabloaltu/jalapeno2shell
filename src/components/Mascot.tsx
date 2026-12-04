@@ -21,6 +21,7 @@ const SLEEP_MS = 120000
 function useReactions() {
   useEffect(() => {
     let streak = 0
+    let tableLosses = 0
     let lastLoop = 0
     let deadEnds = 0
     let reads = 0
@@ -78,6 +79,15 @@ function useReactions() {
           } else if (e.result.kind === 'triple' && e.result.payout >= e.stake * 12)
             later(1300, () => say(pick(LINES.slotBig), { priority: 'high', mood: 'cheer' }))
           break
+        case 'blackjack':
+          // le croupier commente déjà chaque main ; on veille seulement aux séries de pertes
+          tableLosses = e.outcome === 'lose' || e.outcome === 'bust' ? tableLosses + 1 : 0
+          if (tableLosses >= 3) {
+            tableLosses = 0
+            later(2500, () => say(pick(LINES.tableStreak), { force: true, mood: 'worry' }))
+          }
+          break
+        case 'deal':
         case 'back':
         case 'hint':
           break

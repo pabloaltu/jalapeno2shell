@@ -42,6 +42,7 @@ export type Overlay =
   | { type: 'intro'; id: IntroId; then?: Overlay } // « Compris » ouvre ensuite `then`
   | { type: 'shop'; station: string }
   | { type: 'slot'; station: string }
+  | { type: 'blackjack'; station: string }
   | { type: 'leaderboard'; highlight?: number }
   | { type: 'cartel'; article: Article }
   | null
@@ -161,6 +162,7 @@ interface GameState extends ReturnType<typeof fresh> {
   buy: (station: string, product: ProductId) => void
   spin: (stake: number) => SpinResult | null
   award: (amount: number) => void
+  stakeTokens: (stake: number) => boolean
 
   passDoor: (h: Extract<Hotspot, { kind: 'go' }>) => DoorEffect
   requestHint: () => 'go' | 'back' | 'none'
@@ -400,8 +402,8 @@ export const useGame = create<GameState>()((set, get) => {
     // ---------- Économie ----------
     openStation: (id, kind) => {
       set((s) => ({ clicks: s.clicks + 1 }))
-      const target: Overlay = kind === 'merchant' ? { type: 'shop', station: id } : { type: 'slot', station: id }
-      set({ overlay: introOnce(kind === 'merchant' ? 'marchand' : 'casino', target) ?? target })
+      const target: Overlay = kind === 'merchant' ? { type: 'shop', station: id } : kind === 'slot' ? { type: 'slot', station: id } : { type: 'blackjack', station: id }
+      set({ overlay: introOnce(kind === 'merchant' ? 'marchand' : kind === 'slot' ? 'casino' : 'blackjack', target) ?? target })
     },
 
     buy: (station, productId) => {
@@ -438,6 +440,13 @@ export const useGame = create<GameState>()((set, get) => {
     },
 
     award: (amount) => set((s) => ({ tokens: s.tokens + amount })),
+    // mise d'un jeu de table : retirée tout de suite, rendue avec le gain par award()
+    stakeTokens: (stake) => {
+      const s = get()
+      if (stake <= 0 || s.tokens < stake) return false
+      set({ tokens: s.tokens - stake, clicks: s.clicks + 1 })
+      return true
+    },
 
     // ---------- Portes du temps ----------
     passDoor: (h) => {

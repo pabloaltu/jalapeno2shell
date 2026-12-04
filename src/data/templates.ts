@@ -38,6 +38,11 @@ export const SLOTS = {
     side: { rect: { x: 1090, y: 60, w: 190, h: 560 }, icon: 'right' },
     art: { rect: { x: 0, y: 96, w: 130, h: 400 }, icon: 'eye' },
   },
+  // table de blackjack : porte de sortie au fond à droite, tableau à gauche
+  blackjack: {
+    forward: { rect: { x: 832, y: 234, w: 96, h: 234 }, icon: 'door' },
+    art: { rect: { x: 86, y: 194, w: 178, h: 207 }, icon: 'eye' },
+  },
   // échoppe : porte de service derrière l'étal, fioles sur le comptoir
   echoppe: {
     forward: { rect: { x: 795, y: 245, w: 96, h: 209 }, icon: 'door' },
@@ -53,6 +58,7 @@ const NEW_WALLS: SlotRects = {
   porte: { art: { x: 149, y: 181, w: 167, h: 206 } },
   carrefour: { art: { x: 574, y: 270, w: 133, h: 99 } },
   impasse: { art: { x: 518, y: 216, w: 243, h: 162 } },
+  blackjack: { art: { x: 98, y: 210, w: 160, h: 177 } },
 }
 export const THEME_SLOTS: Partial<Record<WingId, SlotRects>> = {
   moderne: { ...NEW_WALLS, couloir: { ...NEW_WALLS.couloir, side: { x: 853, y: 139, w: 123, h: 461 } } },
@@ -68,6 +74,7 @@ export const WALLS: Record<TemplateId, Partial<Record<Rel, Rect>>> = {
   salle: {},
   salon: {},
   echoppe: {},
+  blackjack: {},
 }
 
 // Emplacement au sol des objets à ramasser (hors zones cliquables et HUD).
@@ -80,4 +87,6 @@ export const FLOOR: Partial<Record<TemplateId, { x: number; y: number }>> = {
 
 // Personnages et machines déjà dessinés dans les décors.
 export const MERCHANT_BAKED: Rect = { x: 595, y: 199, w: 140, h: 170 }
+// le tapis de la table (sous la porte de sortie, qui garde sa zone)
+export const TABLE_BAKED: Rect = { x: 330, y: 472, w: 620, h: 96 }
 export const SLOT_BAKED = { rect: { x: 582, y: 253, w: 117, h: 88 }, lever: { x: 710, y: 219, w: 60, h: 118 } }

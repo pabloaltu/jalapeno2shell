@@ -17,7 +17,7 @@
 import { EVENTS } from './events'
 import { WEAPONS } from './items'
 import { DOOR_CYCLE_MS, DOOR_ORDER } from './doors'
-import { FLOOR, MERCHANT_BAKED, SLOTS, SLOT_BAKED, THEME_SLOTS, WALLS, type Rel } from './templates'
+import { FLOOR, MERCHANT_BAKED, SLOTS, SLOT_BAKED, TABLE_BAKED, THEME_SLOTS, WALLS, type Rel } from './templates'
 import type { Article, Hotspot, ItemId, Pickup, Station, StyleId, TemplateId, View, ViewId, Wall, WingId } from './views'
 import { FIRST_WING, LAST_WING, WING_LIST } from './wings'
 
@@ -36,8 +36,9 @@ const EXITS: Record<TemplateId, Rel[]> = {
   salle: ['F'],
   salon: ['R'],
   echoppe: ['F'],
+  blackjack: ['F'],
 }
-const SPECIAL: TemplateId[] = ['echoppe', 'salon', 'salle'] // salles uniques de chaque aile
+const SPECIAL: TemplateId[] = ['echoppe', 'salon', 'blackjack', 'salle'] // salles uniques de chaque aile
 const DX = [0, 1, 0, -1] // 0 = nord, 1 = est, 2 = sud, 3 = ouest
 const DY = [-1, 0, 1, 0]
 const turn = (heading: number, rel: Rel) => (rel === 'F' ? heading : rel === 'R' ? (heading + 1) % 4 : (heading + 3) % 4)
@@ -52,6 +53,7 @@ const HINTS: Record<TemplateId, string> = {
   salle: 'Une grande salle vidée de ses œuvres. Le passage continue au fond.',
   salon: "Une machine à sous trône au milieu du salon. Un passage s'ouvre à droite.",
   echoppe: "Un marchand a installé son étal ici. La porte de service mène plus loin.",
+  blackjack: 'Le général tient la banque. Une partie de blackjack ? La porte de sortie est au fond.',
 }
 
 const asset = (name: string) => `${import.meta.env.BASE_URL}assets/views/${name}.png`
@@ -350,6 +352,7 @@ function decorate(all: Placed[], shuffle: <T>(a: T[]) => T[], rnd: () => number)
   // Le marchand de l'échoppe et la machine du salon de jeu sont dessinés dans le décor.
   for (const p of all) {
     if (p.template === 'echoppe') p.stations.push({ id: `${p.id}:marchand`, kind: 'merchant', rect: MERCHANT_BAKED, baked: true })
+    if (p.template === 'blackjack') p.stations.push({ id: `${p.id}:table`, kind: 'blackjack', rect: TABLE_BAKED, baked: true })
     if (p.template === 'salon')
       p.stations.push({ id: `${p.id}:machine`, kind: 'slot', rect: SLOT_BAKED.rect, baked: true, extra: { rect: SLOT_BAKED.lever, label: 'Tirer le levier' } })
   }
@@ -406,7 +409,7 @@ function toView(p: Placed): View {
   const slotOf: Record<Rel, string> = { F: 'forward', R: p.template === 'carrefour' ? 'right' : 'side', L: 'left' }
   ;(Object.entries(p.exits) as [Rel, ViewId | 'EXIT'][]).forEach(([rel, to]) => {
     const slot = slots[slotOf[rel]]
-    const label = (p.template === 'porte' || p.template === 'echoppe') && rel === 'F' ? 'Ouvrir la porte' : LABELS[rel]
+    const label = (p.template === 'porte' || p.template === 'echoppe' || p.template === 'blackjack') && rel === 'F' ? 'Ouvrir la porte' : LABELS[rel]
     hotspots.push(
       to === 'EXIT'
         ? { id: rel, kind: 'exit', label: 'Sortir du musée', aria: 'Sortir du musée', icon: slot.icon, rect: slot.rect }
@@ -428,7 +431,7 @@ function toView(p: Placed): View {
     overlay: p.template === 'echoppe' ? asset(`${theme}/echoppe-${p.decor}-marchand`) : undefined,
     theme,
     decor: p.decor,
-    host: p.id === 'entree' ? 'greet' : p.template === 'salle' ? 'desk' : undefined,
+    host: p.id === 'entree' ? 'greet' : p.template === 'salle' ? 'desk' : p.template === 'blackjack' ? 'croupier' : undefined,
     cell: { x: p.x, y: p.y },
     heading: p.heading,
     order: p.spec ? p.order : undefined,

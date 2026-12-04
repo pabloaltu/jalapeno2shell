@@ -200,6 +200,7 @@ const SFX = {
     tone({ f: 523, type: 'triangle', t: 0.1, d: 0.2, v: 0.12 })
   },
   reel: () => noise({ d: 0.025, v: 0.12, f: 3500, filter: 'highpass' }),
+  card: () => noise({ d: 0.06, v: 0.18, f: 4200, filter: 'highpass' }),
   reelStop: () => tone({ f: 300, type: 'square', d: 0.06, v: 0.12 }),
   win: () => arp([523, 659, 784, 1047], 0.08),
   jackpot: () => {

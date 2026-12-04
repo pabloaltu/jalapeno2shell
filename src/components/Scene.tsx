@@ -22,7 +22,7 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
 const swapText = (s: string) => s.replace(/droite|gauche/, (m) => (m === 'droite' ? 'gauche' : 'droite'))
 const swapIcon = (i: IconName): IconName => (i === 'left' ? 'right' : i === 'right' ? 'left' : i)
 
-const STATION_LABEL = { merchant: 'Parler au marchand', slot: 'Jouer à la machine à sous' }
+const STATION_LABEL = { merchant: 'Parler au marchand', slot: 'Jouer à la machine à sous', blackjack: 'Jouer au blackjack' }
 
 // Porte du temps : son effet change au rythme du chronomètre ; le badge l'annonce.
 function DoorHot({ h, mirrored, hinted, onGo }: { h: Extract<Hotspot, { kind: 'go' }>; mirrored: boolean; hinted: boolean; onGo: () => void }) {

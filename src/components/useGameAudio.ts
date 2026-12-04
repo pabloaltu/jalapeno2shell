@@ -64,6 +64,12 @@ export function useGameAudio() {
           later(1250, () => sfx(r.kind === 'triple' ? (r.payout >= e.stake * 12 ? 'jackpot' : 'win') : r.kind === 'pair' ? 'coin' : 'lose'))
           break
         }
+        case 'deal':
+          sfx('card')
+          break
+        case 'blackjack':
+          later(150, () => sfx(e.outcome === 'blackjack' ? 'jackpot' : e.outcome === 'win' ? 'win' : e.outcome === 'push' ? 'coin' : 'lose'))
+          break
         case 'hint':
           sfx(e.ok ? 'hint' : 'empty')
           break
