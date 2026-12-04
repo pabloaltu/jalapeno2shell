@@ -119,7 +119,7 @@ export const INTROS = {
   },
   quiz: {
     title: 'Le Grand Quiz du Colonel',
-    text: 'Un vieux colonel garde cette porte. Répondez juste à ses questions, avec l’aide de deux jokers (50 : 50 et appel à Jalo), et il vous laissera passer.',
+    text: 'Un vieux colonel garde cette porte. Répondez juste à ses questions sur le musée, avec l’aide de deux jokers (50 : 50 et appel à Jalo, qui consulte une IA), et il vous laissera passer. Une erreur coûte quelques secondes.',
   },
   blackjack: {
     title: 'La table du général',

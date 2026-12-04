@@ -81,7 +81,7 @@ export function Scene() {
   const equipped = useGame((s) => s.equipped)
   const taken = useGame((s) => s.taken)
   const goTo = useGame((s) => s.goTo)
-  const requestExit = useGame((s) => s.requestExit) // la sortie est gardée par le Sphinx
+  const requestExit = useGame((s) => s.requestExit) // la sortie est gardée par le colonel
   const openCartel = useGame((s) => s.openCartel)
   const pickUp = useGame((s) => s.pickUp)
   const shoot = useGame((s) => s.shoot)
@@ -251,7 +251,7 @@ export function Scene() {
               </span>
             )
           })}
-          {view.hotspots.filter((h) => !(view.host === 'colonel' && !quizOpen && h.kind === 'go')).map((h) =>
+          {view.hotspots.filter((h) => !(view.host === 'colonel' && !quizOpen && (h.kind === 'go' || h.kind === 'exit'))).map((h) =>
             h.kind === 'go' && h.door !== undefined ? (
               <DoorHot key={h.id} h={h} mirrored={mirrored} hinted={hint === h.id} onGo={() => activate(h)} />
             ) : (
