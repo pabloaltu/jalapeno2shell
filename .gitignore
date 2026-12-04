@@ -61,6 +61,9 @@ venv/
 # --- Classement (ancienne base SQLite locale) ---
 server/data/
 
+# --- Images générées pour le bucket S3 (contenu/generer_images_culture.py) ---
+contenu/images-culture/
+
 # --- Logs / temp ---
 *.log
 *.tmp
