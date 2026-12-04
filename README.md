@@ -51,6 +51,15 @@ Ajouter des fichiers :
 
 Formats servis : png, jpg, gif, webp, avif, svg, ico, mp3, ogg, wav, m4a, mp4, webm, woff2.
 
+## Contenu du musée (articles et images)
+
+- Les 44 articles (32 années) sont dans `src/data/events.ts`, **généré** depuis `contenu/contenu_par_annee.json` :
+  corriger le JSON puis `python3 contenu/generer_events.py contenu/contenu_par_annee.json src/data/events.ts`.
+- Une image pixel art par paragraphe (174 images 1280×720) dans le bucket, sous `musee/images/<article>/<k>.png`,
+  affichées dans la fiche de la salle (`CartelChapters`, `src/components/Overlays.tsx`).
+  Déjà envoyées dans `preprod/musee/` ; avant la mise en prod, envoyer aussi dans `prod/` :
+  `rclone copy esiea:jalapeville-media/preprod/musee esiea:jalapeville-media/prod/musee --progress`.
+
 ## Page de garde et colonel
 
 - La **page de garde** (`CoverScreen` dans `src/components/Screens.tsx`) s'affiche avant la saisie du nom ;

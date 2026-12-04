@@ -256,6 +256,65 @@
   font-size: 17px;
   line-height: 1.4;
 }
+/* Fiche complète d'une année : articles du musée, une image pixel art par paragraphe, défilement */
+.cartel.article {
+  width: 860px;
+  max-height: 660px;
+}
+.cartel-scroll {
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  scrollbar-color: #a06c1c transparent;
+}
+.cartel-chapter {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cartel-chapter + .cartel-chapter {
+  border-top: 3px dashed #a06c1c;
+  padding-top: 16px;
+}
+.cartel-chapter-title {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.15;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.cartel-badge {
+  font-family: Silkscreen, monospace;
+  font-size: 12px;
+  font-weight: 400;
+  padding: 3px 6px;
+  background: #22140a;
+  color: var(--gold);
+}
+.cartel-badge.secret {
+  background: #8a1c12;
+  color: #fff2d0;
+}
+.cartel-para {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cartel-para .cartel-text {
+  margin: 0;
+}
+.cartel-img {
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  border: 3px solid #22140a;
+  background: #22140a;
+}
 .check {
   display: flex;
   align-items: center;
