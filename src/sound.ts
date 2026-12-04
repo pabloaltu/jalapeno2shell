@@ -90,8 +90,6 @@ export function unlockAudio(): AudioContext | null {
   return ctx
 }
 
-export const audioReady = () => !!ctx && ctx.state === 'running'
-
 interface ToneOpts {
   f: number // fréquence de départ (Hz)
   f2?: number // fréquence d'arrivée (glissando)
