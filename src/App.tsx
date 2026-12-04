@@ -27,9 +27,9 @@ function useStageScale() {
 
 // Chronomètre : avance seulement en partie, et s'arrête pendant la pause.
 function useGameClock() {
-  // arrêté aussi pendant la présentation d'un défi
+  // arrêté aussi pendant la présentation d'un défi et le quiz (le temps de réponse de l'IA ne compte pas)
   const talking = useMascot((s) => s.menu) // dialogue avec le général : le temps est suspendu
-  const running = useGame((s) => s.phase === 'playing' && s.overlay?.type !== 'pause' && s.overlay?.type !== 'intro') && !talking
+  const running = useGame((s) => s.phase === 'playing' && s.overlay?.type !== 'pause' && s.overlay?.type !== 'intro' && s.overlay?.type !== 'quiz') && !talking
   const tick = useGame((s) => s.tick)
   useEffect(() => {
     if (!running) return

@@ -117,6 +117,10 @@ export const INTROS = {
     title: 'La machine à sous du temps',
     text: 'Misez des jetons, jamais d’argent réel. Les chances de chaque combinaison sont affichées : à long terme, la maison gagne toujours un peu. À vous de décider si le risque vaut le coup.',
   },
+  quiz: {
+    title: 'Le Grand Quiz du Colonel',
+    text: 'Un vieux colonel garde cette porte. Répondez juste à ses questions, avec l’aide de deux jokers (50 : 50 et appel à Jalo), et il vous laissera passer.',
+  },
   blackjack: {
     title: 'La table du général',
     text: 'Le général Jalo tient la banque. Approchez-vous de 21 sans le dépasser : Carte pour tirer, Rester pour s’arrêter. Les règles sont affichées, et le croupier peut même vous conseiller. Jetons seulement, jamais d’argent réel.',
