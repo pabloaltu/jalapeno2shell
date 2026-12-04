@@ -380,7 +380,7 @@ export const POP: Record<number, PopYear> = {
   2045: {
     items: [
       { tag: 'FUN FACT', title: 'La singularité, rendez-vous manqué ?', text: 'Réel : le futurologue Ray Kurzweil prédisait la « singularité », le moment où l’intelligence des machines dépasserait la nôtre, pour 2045. Le musée vous laisse juger.' },
-      { tag: 'SCIENCE', title: 'Une autre Terre ?', text: 'Fiction : la carte d’une exoplanète semblable à la Terre devient le fond d’écran le plus utilisé. Tout le monde lui cherche un nom.' },
+      { tag: 'MÈME', title: '« Et toi, tu prendrais Prométhée ? »', text: 'Fiction : après l’annonce du projet Prométhée, la question envahit les réseaux. Les réponses vont de « jamais » à « seulement si le wifi est éternel ».' },
       { tag: 'MÈME', title: '« Pas avant d’avoir lu la fiche »', text: 'Fiction : la phrase du colonel du musée devient l’expression pour dire qu’on ne fait rien sans s’être renseigné.' },
     ],
   },
