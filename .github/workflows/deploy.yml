@@ -1,0 +1,55 @@
+# CI/CD : build + déploiement sur vm-web.
+#   main                  → prod     https://jalapeville.on.esiea.cloud
+#   feat/init-vite-museum → pré-prod http://94.143.228.138:37194
+name: Deploy
+
+on:
+  push:
+    branches: [main, feat/init-vite-museum]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'production' || 'preprod' }}
+    env:
+      TARGET: ${{ github.ref_name == 'main' && 'prod' || 'preprod' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+      - name: SSH setup
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      - name: Upload
+        run: |
+          rsync -az --delete \
+            --exclude node_modules --exclude .git --exclude .env \
+            -e "ssh -p ${{ secrets.DEPLOY_PORT }}" \
+            ./ "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:/srv/jalapeville/$TARGET/"
+
+      - name: Migrate, restart, publish
+        run: |
+          ssh -p "${{ secrets.DEPLOY_PORT }}" "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+            "bash /srv/jalapeville/$TARGET/deploy/remote-deploy.sh $TARGET"
