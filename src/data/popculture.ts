@@ -393,5 +393,22 @@ export const POP: Record<number, PopYear> = {
   },
 }
 
+/**
+ * Nom de fichier d'une trouvaille, à partir de son titre (même calcul que slug() dans
+ * contenu/generer_images_culture.py) : minuscules, sans accents, tirets, 48 caractères au plus.
+ */
+export const popSlug = (title: string) =>
+  title
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{Mn}/gu, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48)
+    .replace(/-+$/, '')
+
+/** Vignette pixel art d'une trouvaille dans le bucket S3 (générée par contenu/generer_images_culture.py). */
+export const popImage = (year: number, title: string) => `musee/culture/${year}-${popSlug(title)}.png`
+
 export const MAIN_FUN_FACTS = 4 // trouvailles affichées dans la salle principale d'une année sans article
 export const ANNEX_FUN_FACTS = 2 // trouvailles par salle annexe

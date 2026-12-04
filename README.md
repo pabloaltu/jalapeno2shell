@@ -61,6 +61,13 @@ Formats servis : png, jpg, gif, webp, avif, svg, ico, mp3, ogg, wav, m4a, mp4, w
 - **Culture pop, mèmes et fun facts** : `src/data/popculture.ts`, année par année. Les salles annexes en montrent
   une ou deux trouvailles chacune (jamais deux fois la même) ; les années sans article (2009, 2010, 2013, 2014, 2017,
   2018, 2019, 2023, 2025) en font la fiche de leur salle. À partir de 2027, tout est imaginé (culture pop d'anticipation).
+- **Images de la culture pop** : une vignette pixel art 320×320 par trouvaille, dans le bucket sous
+  `musee/culture/<année>-<titre-sans-accents>.png` (nom calculé par `popImage()` dans `src/data/popculture.ts`).
+  Elles sont dessinées par `python3 contenu/generer_images_culture.py --planche` (sortie dans `contenu/images-culture/`,
+  ignorée par git ; `planche.png` les montre toutes). Puis :
+  `rclone copy contenu/images-culture/culture esiea:jalapeville-media/preprod/musee/culture --progress` (et `prod/`).
+  Après avoir ajouté ou renommé une trouvaille, relancer le script et renvoyer les images. Sans image dans le bucket,
+  la fiche garde sa vignette dessinée en CSS.
 - **Easter eggs** : `src/data/eggs.ts` (code Konami, mots tapés au clavier, « F » en 2014, clics sur Jalo…), quelques
   jetons une seule fois par partie ; des indices se cachent dans les fiches des annexes, le compteur est dans la Pause.
   Déjà envoyées dans `preprod/musee/` ; avant la mise en prod, envoyer aussi dans `prod/` :
