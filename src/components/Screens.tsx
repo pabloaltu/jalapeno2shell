@@ -21,7 +21,7 @@ export function StartScreen() {
     <div className="screen" style={{ backgroundImage: `url(${BG})` }}>
       <form className="cartel start" onSubmit={submit}>
         <span className="tag">JALAPEÑO2SHELL · 2006 → 2046</span>
-        <h1 className="cartel-title big">Musée-labyrinthe</h1>
+        <h1 className="cartel-title big">Musée de Jalapeville</h1>
         <p className="cartel-text">
           De 2006 à 2046 : {YEARS} années d’innovation, un labyrinthe différent à chaque visite. Trouvez la sortie le plus vite possible et inscrivez votre temps au classement.
         </p>

@@ -1,5 +1,5 @@
 // Mascotte « Général Jalo » (défi CESI « Mascotte d'antan ») : état et réglages.
-// Le joueur garde la main : il peut la réduire, la faire taire et régler sa fréquence.
+// Le joueur garde la main : trois niveaux de parole (muet, normal, bavard) et la réduction dans un coin.
 import { create } from 'zustand'
 
 export type Mood = 'idle' | 'talk' | 'cheer' | 'worry' | 'sleep'
@@ -18,28 +18,32 @@ export interface Bubble {
   sticky?: boolean // reste affichée jusqu'à une réponse
 }
 
+export type Parole = 'muet' | 'normal' | 'bavard'
+
 export interface MascotSettings {
-  talk: boolean // false = se tait (ne parle que si on l'appelle)
-  frequency: number // 1 (rare) à 5 (bavard)
+  parole: Parole // muet : il ne parle que si on l'appelle
   reduced: boolean
 }
 
 const KEY = 'jalapeno2shell:mascot'
 const HELLO = ['À ton service, soldat. Que puis-je faire pour toi ?', 'Général Jalo, au rapport ! Un indice, un conseil ?']
-const DEFAULTS: MascotSettings = { talk: true, frequency: 3, reduced: false }
-/** Délai minimal entre deux remarques spontanées, selon le curseur de fréquence (en s). */
-export const GAP_S = [90, 45, 25, 12, 5] as const
-export const FREQ_LABEL = ['Rare', 'Discret', 'Normal', 'Causant', 'Bavard'] as const
+const DEFAULTS: MascotSettings = { parole: 'normal', reduced: false }
+/** Délai minimal entre deux remarques spontanées (en s). */
+const GAP_S: Record<Parole, number> = { muet: Infinity, normal: 30, bavard: 8 }
+export const PAROLES: { id: Parole; label: string; desc: string }[] = [
+  { id: 'muet', label: 'Muet', desc: 'il ne parle que si on l’appelle (H)' },
+  { id: 'normal', label: 'Normal', desc: 'les remarques utiles' },
+  { id: 'bavard', label: 'Bavard', desc: 'il commente tout' },
+]
 
 function load(): MascotSettings {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<MascotSettings> | null
+    const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as (Partial<MascotSettings> & { talk?: boolean; frequency?: number }) | null
     if (!v || typeof v !== 'object') return DEFAULTS
-    return {
-      talk: typeof v.talk === 'boolean' ? v.talk : DEFAULTS.talk,
-      frequency: typeof v.frequency === 'number' ? Math.min(5, Math.max(1, Math.round(v.frequency))) : DEFAULTS.frequency,
-      reduced: typeof v.reduced === 'boolean' ? v.reduced : DEFAULTS.reduced,
-    }
+    // anciens réglages (case « se taire » et curseur à 5 crans) convertis en 3 niveaux
+    const legacy: Parole | null = v.talk === false ? 'muet' : typeof v.frequency === 'number' ? (v.frequency >= 4 ? 'bavard' : 'normal') : null
+    const parole = v.parole === 'muet' || v.parole === 'normal' || v.parole === 'bavard' ? v.parole : (legacy ?? DEFAULTS.parole)
+    return { parole, reduced: typeof v.reduced === 'boolean' ? v.reduced : DEFAULTS.reduced }
   } catch {
     return DEFAULTS
   }
@@ -61,6 +65,7 @@ interface MascotState extends MascotSettings {
   openMenu: (lines?: string[]) => void
   closeMenu: () => void
   next: () => void
+  skip: () => void
   answer: (text: string) => void
   setOnStage: (on: boolean) => void
   setHold: (on: boolean) => void
@@ -69,9 +74,9 @@ interface MascotState extends MascotSettings {
 
 export const useMascot = create<MascotState>()((set, get) => {
   const save = () => {
-    const { talk, frequency, reduced } = get()
+    const { parole, reduced } = get()
     try {
-      localStorage.setItem(KEY, JSON.stringify({ talk, frequency, reduced }))
+      localStorage.setItem(KEY, JSON.stringify({ parole, reduced }))
     } catch {
       /* réglages gardés en mémoire seulement */
     }
@@ -93,8 +98,8 @@ export const useMascot = create<MascotState>()((set, get) => {
       const now = Date.now()
       // force : réponse à une demande du joueur, toujours affichée
       if (!opts.force) {
-        if (!s.talk || s.menu) return false
-        if (opts.priority !== 'high' && now - s.lastSpoke < GAP_S[s.frequency - 1] * 1000) return false
+        if (s.parole === 'muet' || s.menu) return false
+        if (opts.priority !== 'high' && now - s.lastSpoke < GAP_S[s.parole] * 1000) return false
         if (s.bubble?.sticky) return false
       }
       if (s.reduced && !s.onStage && !opts.force) {
@@ -109,6 +114,7 @@ export const useMascot = create<MascotState>()((set, get) => {
     openMenu: (lines) => set({ menu: true, lines: lines ?? [HELLO[Math.floor(Math.random() * HELLO.length)]], index: 0, bubble: null, pending: false, mood: 'talk' }),
     closeMenu: () => set({ menu: false, mood: 'idle' }),
     next: () => set((s) => ({ index: Math.min(s.lines.length - 1, s.index + 1) })),
+    skip: () => set((s) => ({ index: Math.max(0, s.lines.length - 1) })),
     answer: (text) => set({ lines: [text], index: 0 }),
     setOnStage: (onStage) => set({ onStage }),
     setHold: (hold) => set({ hold }),

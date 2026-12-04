@@ -11,17 +11,16 @@ import {
   type DoorEffect,
 } from './data/doors'
 import {
-  ARCADE_CLEAR_MS,
-  ARCADE_CLEAR_TOKENS,
   DECOY_PENALTY_MS,
   HINT_COST,
-  ENERGY_CELL,
-  ENERGY_START_WITH_LASER,
+  AMMO_FIRST_WEAPON,
+  AMMO_NEW_WEAPON,
+  AMMO_PICKUP,
   HOURGLASS_MS,
   ITEMS,
+  OIL_COST,
   OIL_FLASK,
   PRODUCTS,
-  TOKENS_BRICK,
   TOKENS_READ,
   TOKENS_SHORTCUT,
   TOKENS_START,
@@ -43,7 +42,7 @@ export type Overlay =
   | { type: 'intro'; id: IntroId; then?: Overlay } // « Compris » ouvre ensuite `then`
   | { type: 'shop'; station: string }
   | { type: 'slot'; station: string }
-  | { type: 'breakout'; station: string }
+  | { type: 'blackjack'; station: string }
   | { type: 'leaderboard'; highlight?: number }
   | { type: 'cartel'; article: Article }
   | null
@@ -64,11 +63,9 @@ export interface Result extends Partial<Omit<Submitted, 'online' | 'score'>> {
 
 export type MoveDir = 'fwd' | 'back' | 'tele' | 'warp'
 
-const SCANLINES_KEY = 'jalapeno2shell:scanlines'
 const NAME_KEY = 'jalapeno2shell:name'
 const INTROS_KEY = 'jalapeno2shell:intros'
 const OIL_START = 100
-const OIL_COST = 1 // huile consommée à chaque nouvelle salle découverte
 export const NAME_MAX = 16
 
 const read = (key: string) => {
@@ -114,7 +111,7 @@ const fresh = (museum: Museum = generateMuseum(randomSeed())) => ({
   result: null as Result | null,
   // --- inventaire et tir ---
   inventory: {} as Partial<Record<ItemId, number>>,
-  energy: 0,
+  ammo: 0, // munitions de l'arme
   equipped: null as ItemId | null,
   aiming: false,
   taken: [] as string[], // objets ramassés
@@ -129,9 +126,6 @@ const fresh = (museum: Museum = generateMuseum(randomSeed())) => ({
   mirror: 0, // salles restantes vues en miroir
   doors: 0, // portes du temps franchies avec un effet (classement)
   jumps: [] as string[], // téléportations (pointillés sur la carte)
-  // --- casse-briques ---
-  arcadePlayed: [] as string[],
-  arcadeRun: null as { station: string; bricks: number; launched: boolean; settled: boolean } | null,
   // --- aide de la mascotte ---
   visits: {} as Record<ViewId, number>,
   recent: [] as boolean[], // nouvelles salles parmi les derniers déplacements
@@ -140,7 +134,6 @@ const fresh = (museum: Museum = generateMuseum(randomSeed())) => ({
 
 interface GameState extends ReturnType<typeof fresh> {
   playerName: string
-  scanlines: boolean
   seenIntros: IntroId[]
 
   enter: (name: string) => boolean
@@ -156,7 +149,6 @@ interface GameState extends ReturnType<typeof fresh> {
   finish: () => void
   reset: () => void
   dismissBanner: () => void
-  setScanlines: (on: boolean) => void
 
   pickUp: (p: Pickup) => void
   equip: (id: ItemId | null) => void
@@ -170,11 +162,9 @@ interface GameState extends ReturnType<typeof fresh> {
   buy: (station: string, product: ProductId) => void
   spin: (stake: number) => SpinResult | null
   award: (amount: number) => void
+  stakeTokens: (stake: number) => boolean
 
   passDoor: (h: Extract<Hotspot, { kind: 'go' }>) => DoorEffect
-  arcadeLaunch: () => void
-  arcadeBrick: () => void
-  arcadeEnd: (cleared: boolean) => void
   requestHint: () => 'go' | 'back' | 'none'
 }
 
@@ -238,28 +228,9 @@ export const useGame = create<GameState>()((set, get) => {
     for (const level of [25, 10]) if (prevOil > level && nextOil <= level) emit({ type: 'oil', level })
   }
 
-  // Fin de partie de casse-briques : jetons par brique, bonus si le mur est abattu.
-  const settleArcade = (cleared: boolean) => {
-    const run = get().arcadeRun
-    if (!run || run.settled) return
-    if (!run.launched) {
-      set({ arcadeRun: null }) // repartir sans jouer ne consomme pas la partie
-      return
-    }
-    const gain = run.bricks * TOKENS_BRICK + (cleared ? ARCADE_CLEAR_TOKENS : 0)
-    set((s) => ({
-      arcadeRun: { ...run, settled: true },
-      tokens: s.tokens + gain,
-      elapsedMs: cleared ? Math.max(0, s.elapsedMs - ARCADE_CLEAR_MS) : s.elapsedMs,
-    }))
-    toast(cleared ? `Mur du temps abattu ! +${gain} jetons, −${ARCADE_CLEAR_MS / 1000} s` : `Casse-site : +${gain} jetons`)
-    emit({ type: 'arcade', bricks: run.bricks, cleared })
-  }
-
   return {
     ...fresh(),
     playerName: read(NAME_KEY) ?? '',
-    scanlines: read(SCANLINES_KEY) === '1',
     seenIntros: readIntros(),
 
     enter: (rawName) => {
@@ -309,7 +280,6 @@ export const useGame = create<GameState>()((set, get) => {
     toggleInventory: () => set((s) => ({ overlay: s.overlay?.type === 'inventory' ? null : { type: 'inventory' } })),
     openLeaderboard: (highlight) => set({ overlay: { type: 'leaderboard', highlight } }),
     closeOverlay: () => {
-      if (get().overlay?.type === 'breakout') settleArcade(false) // quitter la borne : on garde les briques cassées
       set((s) => ({ overlay: s.overlay?.type === 'intro' ? (s.overlay.then ?? null) : null }))
     },
 
@@ -334,24 +304,28 @@ export const useGame = create<GameState>()((set, get) => {
     reset: () => set({ ...fresh() }),
     dismissBanner: () => set({ banner: null }),
 
-    setScanlines: (on) => {
-      write(SCANLINES_KEY, on ? '1' : '0')
-      set({ scanlines: on })
-    },
-
     // ---------- Inventaire ----------
     pickUp: (p) => {
       const s = get()
       if (s.taken.includes(p.id)) return
       const info = ITEMS[p.item]
-      const inventory = { ...s.inventory, [p.item]: (s.inventory[p.item] ?? 0) + 1 }
-      const patch: Partial<GameState> = { taken: [...s.taken, p.id], inventory, clicks: s.clicks + 1 }
+      const patch: Partial<GameState> = { taken: [...s.taken, p.id], clicks: s.clicks + 1 }
+      if (info.kind === 'ammo') {
+        // une recharge va directement dans l'arme, sans passer par l'inventaire
+        set({ ...patch, ammo: s.ammo + AMMO_PICKUP })
+        toast(`+${AMMO_PICKUP} munitions`)
+        emit({ type: 'pickup', item: p.item })
+        return
+      }
+      patch.inventory = { ...s.inventory, [p.item]: (s.inventory[p.item] ?? 0) + 1 }
       if (info.kind === 'weapon') {
-        if (p.item === 'laser') patch.energy = s.energy + ENERGY_START_WITH_LASER
-        if (!s.equipped || p.item === 'plasma') patch.equipped = p.item
+        // chaque nouvelle arme est plus puissante : on l'équipe tout de suite
+        const first = !Object.keys(s.inventory).some((k) => ITEMS[k as ItemId].kind === 'weapon')
+        patch.ammo = s.ammo + (first ? AMMO_FIRST_WEAPON : AMMO_NEW_WEAPON)
+        patch.equipped = p.item
       }
       set(patch)
-      toast(`${info.name} ajouté à l'inventaire`)
+      toast(info.kind === 'weapon' ? `${info.name} équipé` : `${info.name} ajouté à l'inventaire`)
       emit({ type: 'pickup', item: p.item })
       if (info.kind === 'weapon') {
         const intro = introOnce('murs')
@@ -366,10 +340,7 @@ export const useGame = create<GameState>()((set, get) => {
       const n = s.inventory[id] ?? 0
       if (n <= 0 || ITEMS[id].kind !== 'consumable') return
       const inventory = { ...s.inventory, [id]: n - 1 }
-      if (id === 'energie') {
-        set({ inventory, energy: s.energy + ENERGY_CELL })
-        toast(`+${ENERGY_CELL} énergie`)
-      } else if (id === 'huile') {
+      if (id === 'huile') {
         set({ inventory, oil: Math.min(100, s.oil + OIL_FLASK) })
         toast('La lanterne brille de nouveau')
       }
@@ -389,20 +360,20 @@ export const useGame = create<GameState>()((set, get) => {
       const weapon = s.equipped ? ITEMS[s.equipped] : null
       if (!weapon) return 'empty'
       const cost = weapon.cost ?? 1
-      if (s.energy < cost) {
-        toast("Plus assez d'énergie : trouvez une cellule")
+      if (s.ammo < cost) {
+        toast('Plus de munitions : trouvez une recharge')
         emit({ type: 'noEnergy' })
         return 'empty'
       }
-      const energy = s.energy - cost
+      const ammo = s.ammo - cost
       const wall = wallId ? s.museum.views[s.current].walls.find((w) => w.id === wallId) : undefined
       if (!wall || s.broken.includes(wall.id)) {
-        set({ energy, clicks: s.clicks + 1 })
+        set({ ammo, clicks: s.clicks + 1 })
         emit({ type: 'shot', outcome: 'miss' })
         return 'miss'
       }
       if (!wall.real) {
-        set({ energy, clicks: s.clicks + 1, elapsedMs: s.elapsedMs + DECOY_PENALTY_MS })
+        set({ ammo, clicks: s.clicks + 1, elapsedMs: s.elapsedMs + DECOY_PENALTY_MS })
         toast(`Leurre ! Ce mur résiste. +${DECOY_PENALTY_MS / 1000} s`)
         emit({ type: 'shot', outcome: 'decoy' })
         return 'decoy'
@@ -410,7 +381,7 @@ export const useGame = create<GameState>()((set, get) => {
       const hp = (s.wallHp[wall.id] ?? WALL_HP) - (weapon.damage ?? 1)
       if (hp <= 0) {
         set({
-          energy,
+          ammo,
           clicks: s.clicks + 1,
           broken: [...s.broken, wall.id],
           wallHp: { ...s.wallHp, [wall.id]: 0 },
@@ -420,7 +391,7 @@ export const useGame = create<GameState>()((set, get) => {
         emit({ type: 'shot', outcome: 'break' })
         return 'break'
       }
-      set({ energy, clicks: s.clicks + 1, wallHp: { ...s.wallHp, [wall.id]: hp } })
+      set({ ammo, clicks: s.clicks + 1, wallHp: { ...s.wallHp, [wall.id]: hp } })
       emit({ type: 'shot', outcome: 'hit' })
       return 'hit'
     },
@@ -431,17 +402,8 @@ export const useGame = create<GameState>()((set, get) => {
     // ---------- Économie ----------
     openStation: (id, kind) => {
       set((s) => ({ clicks: s.clicks + 1 }))
-      if (kind === 'arcade') {
-        if (get().arcadePlayed.includes(id)) {
-          toast('GAME OVER : une seule partie par visite')
-          return
-        }
-        const target: Overlay = { type: 'breakout', station: id }
-        set({ arcadeRun: { station: id, bricks: 0, launched: false, settled: false }, overlay: introOnce('arcade', target) ?? target })
-        return
-      }
-      const target: Overlay = kind === 'merchant' ? { type: 'shop', station: id } : { type: 'slot', station: id }
-      set({ overlay: introOnce(kind === 'merchant' ? 'marchand' : 'casino', target) ?? target })
+      const target: Overlay = kind === 'merchant' ? { type: 'shop', station: id } : kind === 'slot' ? { type: 'slot', station: id } : { type: 'blackjack', station: id }
+      set({ overlay: introOnce(kind === 'merchant' ? 'marchand' : kind === 'slot' ? 'casino' : 'blackjack', target) ?? target })
     },
 
     buy: (station, productId) => {
@@ -451,7 +413,6 @@ export const useGame = create<GameState>()((set, get) => {
       const k = `${station}:${productId}`
       const left = product.stock - (s.sold[k] ?? 0)
       if (left <= 0 || s.tokens < product.price) return
-      if (productId === 'plasma' && (s.inventory.plasma ?? 0) > 0) return
       const patch: Partial<GameState> = {
         tokens: s.tokens - product.price,
         sold: { ...s.sold, [k]: (s.sold[k] ?? 0) + 1 },
@@ -459,12 +420,13 @@ export const useGame = create<GameState>()((set, get) => {
       }
       if (product.item) {
         patch.inventory = { ...s.inventory, [product.item]: (s.inventory[product.item] ?? 0) + 1 }
-        if (ITEMS[product.item].kind === 'weapon') patch.equipped = product.item
+      } else if (productId === 'munitions') {
+        patch.ammo = s.ammo + AMMO_PICKUP
       } else if (productId === 'sablier') {
         patch.elapsedMs = Math.max(0, s.elapsedMs - HOURGLASS_MS)
       }
       set(patch)
-      toast(productId === 'sablier' ? `−${HOURGLASS_MS / 1000} s au chronomètre` : `${product.name} acheté`)
+      toast(productId === 'sablier' ? `−${HOURGLASS_MS / 1000} s au chronomètre` : productId === 'munitions' ? `+${AMMO_PICKUP} munitions` : `${product.name} acheté`)
       emit({ type: 'buy', product: productId })
     },
 
@@ -478,6 +440,13 @@ export const useGame = create<GameState>()((set, get) => {
     },
 
     award: (amount) => set((s) => ({ tokens: s.tokens + amount })),
+    // mise d'un jeu de table : retirée tout de suite, rendue avec le gain par award()
+    stakeTokens: (stake) => {
+      const s = get()
+      if (stake <= 0 || s.tokens < stake) return false
+      set({ tokens: s.tokens - stake, clicks: s.clicks + 1 })
+      return true
+    },
 
     // ---------- Portes du temps ----------
     passDoor: (h) => {
@@ -518,16 +487,6 @@ export const useGame = create<GameState>()((set, get) => {
       }
       return effect
     },
-
-    // ---------- Casse-briques ----------
-    arcadeLaunch: () =>
-      set((s) =>
-        s.arcadeRun && !s.arcadeRun.launched
-          ? { arcadeRun: { ...s.arcadeRun, launched: true }, arcadePlayed: [...s.arcadePlayed, s.arcadeRun.station] }
-          : {},
-      ),
-    arcadeBrick: () => set((s) => (s.arcadeRun ? { arcadeRun: { ...s.arcadeRun, bricks: s.arcadeRun.bricks + 1 } } : {})),
-    arcadeEnd: (cleared) => settleArcade(cleared),
 
     // ---------- Indice de la mascotte : montre le passage du chemin principal ----------
     requestHint: () => {

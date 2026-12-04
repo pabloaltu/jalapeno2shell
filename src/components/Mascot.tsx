@@ -21,6 +21,7 @@ const SLEEP_MS = 120000
 function useReactions() {
   useEffect(() => {
     let streak = 0
+    let tableLosses = 0
     let lastLoop = 0
     let deadEnds = 0
     let reads = 0
@@ -46,8 +47,7 @@ function useReactions() {
           break
         }
         case 'pickup':
-          if (e.item === 'laser') say(pick(LINES.laser), { priority: 'high', mood: 'cheer' })
-          if (e.item === 'plasma') say(pick(LINES.plasma), { priority: 'high', mood: 'cheer' })
+          if (LINES.weapon[e.item]) say(LINES.weapon[e.item], { priority: 'high', mood: 'cheer' })
           break
         case 'shot':
           if (e.outcome === 'decoy') say(pick(LINES.decoy), { priority: decoys++ === 0 ? 'high' : 'low', mood: 'worry' })
@@ -79,9 +79,15 @@ function useReactions() {
           } else if (e.result.kind === 'triple' && e.result.payout >= e.stake * 12)
             later(1300, () => say(pick(LINES.slotBig), { priority: 'high', mood: 'cheer' }))
           break
-        case 'arcade':
-          say(pick(e.cleared ? LINES.arcadeWin : LINES.arcadeEnd), { priority: e.cleared ? 'high' : 'low', mood: 'cheer' })
+        case 'blackjack':
+          // le croupier commente déjà chaque main ; on veille seulement aux séries de pertes
+          tableLosses = e.outcome === 'lose' || e.outcome === 'bust' ? tableLosses + 1 : 0
+          if (tableLosses >= 3) {
+            tableLosses = 0
+            later(2500, () => say(pick(LINES.tableStreak), { force: true, mood: 'worry' }))
+          }
           break
+        case 'deal':
         case 'back':
         case 'hint':
           break
@@ -204,7 +210,7 @@ export function Mascot() {
   // félicitations à la sortie ; tout se range au retour à l'accueil
   useEffect(() => {
     const m = useMascot.getState()
-    if (phase === 'finished') m.say('Mission accomplie, soldat ! Ton temps est inscrit au classement.', { force: !m.reduced && m.talk, mood: 'cheer' })
+    if (phase === 'finished') m.say('Mission accomplie, soldat ! Ton temps est inscrit au classement.', { force: !m.reduced && m.parole !== 'muet', mood: 'cheer' })
     if (phase === 'start') {
       m.dismiss()
       m.closeMenu()
@@ -244,7 +250,9 @@ export function Mascot() {
     )
   }
 
+  // le dialogue est rendu hors du bloc de la mascotte, pour se centrer sur l'écran
   return (
+    <>
     <div className={`mascot mood-${mood}`}>
       {live}
       <button
@@ -265,7 +273,8 @@ export function Mascot() {
         )}
       </button>
       {!menu && <SpeechBubble />}
-      {dialog}
     </div>
+    {dialog}
+    </>
   )
 }

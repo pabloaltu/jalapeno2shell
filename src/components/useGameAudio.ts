@@ -1,8 +1,11 @@
 import { useEffect } from 'react'
 import { onGameEvent, type GameEvent } from '../events'
 import { useMascot } from '../mascot'
-import { setMusic, sfx, unlockAudio } from '../sound'
+import type { ItemId } from '../data/views'
+import { setMusic, sfx, unlockAudio, type SfxName } from '../sound'
 import { useGame } from '../store'
+
+const SHOT_SOUND: Partial<Record<ItemId, SfxName>> = { pompe: 'shotgun', laser: 'laser', plasma: 'plasma', piment: 'pepper' }
 
 // Relie le jeu au son : effets sur les événements, musique selon l'aile visitée.
 export function useGameAudio() {
@@ -30,10 +33,10 @@ export function useGameAudio() {
           sfx('back')
           break
         case 'pickup':
-          sfx('pickup')
+          sfx(e.item === 'energie' ? 'reload' : 'pickup')
           break
         case 'shot':
-          sfx(useGame.getState().equipped === 'plasma' ? 'plasma' : 'laser')
+          sfx(SHOT_SOUND[useGame.getState().equipped ?? 'laser'] ?? 'laser')
           if (e.outcome === 'hit') later(60, () => sfx('hit'))
           if (e.outcome === 'break') later(60, () => sfx('break'))
           if (e.outcome === 'decoy') later(60, () => sfx('decoy'))
@@ -61,8 +64,11 @@ export function useGameAudio() {
           later(1250, () => sfx(r.kind === 'triple' ? (r.payout >= e.stake * 12 ? 'jackpot' : 'win') : r.kind === 'pair' ? 'coin' : 'lose'))
           break
         }
-        case 'arcade':
-          sfx(e.cleared ? 'jackpot' : 'win')
+        case 'deal':
+          sfx('card')
+          break
+        case 'blackjack':
+          later(150, () => sfx(e.outcome === 'blackjack' ? 'jackpot' : e.outcome === 'win' ? 'win' : e.outcome === 'push' ? 'coin' : 'lose'))
           break
         case 'hint':
           sfx(e.ok ? 'hint' : 'empty')
@@ -76,14 +82,13 @@ export function useGameAudio() {
     }
   }, [])
 
-  // musique : selon la phase, l'aile de la salle et la borne d'arcade
+  // musique : selon la phase et l'aile de la salle
   const phase = useGame((s) => s.phase)
   const style = useGame((s) => s.museum.views[s.current].style)
-  const arcade = useGame((s) => s.overlay?.type === 'breakout')
   useEffect(() => {
-    if (phase === 'playing') setMusic(arcade ? 'arcade' : style)
+    if (phase === 'playing') setMusic(style)
     else setMusic('passage')
-  }, [phase, style, arcade])
+  }, [phase, style])
   useEffect(() => {
     if (phase === 'finished') sfx('fanfare')
   }, [phase])

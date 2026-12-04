@@ -15,10 +15,11 @@
 // branche en cul-de-sac. La disposition change à chaque visite.
 
 import { EVENTS } from './events'
+import { WEAPONS } from './items'
 import { DOOR_CYCLE_MS, DOOR_ORDER } from './doors'
-import { ARCADE_SPOT, FLOOR, MERCHANT_BAKED, SLOTS, SLOT_BAKED, THEME_SLOTS, WALLS, type Rel } from './templates'
+import { FLOOR, MERCHANT_BAKED, SLOTS, SLOT_BAKED, TABLE_BAKED, THEME_SLOTS, WALLS, type Rel } from './templates'
 import type { Article, Hotspot, ItemId, Pickup, Station, StyleId, TemplateId, View, ViewId, Wall, WingId } from './views'
-import { ARCADE_WING, FIRST_WING, LAST_WING, WING_LIST } from './wings'
+import { FIRST_WING, LAST_WING, WING_LIST } from './wings'
 
 export interface Museum {
   seed: number
@@ -35,8 +36,9 @@ const EXITS: Record<TemplateId, Rel[]> = {
   salle: ['F'],
   salon: ['R'],
   echoppe: ['F'],
+  blackjack: ['F'],
 }
-const SPECIAL: TemplateId[] = ['echoppe', 'salon', 'salle'] // salles uniques de chaque aile
+const SPECIAL: TemplateId[] = ['echoppe', 'salon', 'blackjack', 'salle'] // salles uniques de chaque aile
 const DX = [0, 1, 0, -1] // 0 = nord, 1 = est, 2 = sud, 3 = ouest
 const DY = [-1, 0, 1, 0]
 const turn = (heading: number, rel: Rel) => (rel === 'F' ? heading : rel === 'R' ? (heading + 1) % 4 : (heading + 3) % 4)
@@ -51,6 +53,7 @@ const HINTS: Record<TemplateId, string> = {
   salle: 'Une grande salle vidée de ses œuvres. Le passage continue au fond.',
   salon: "Une machine à sous trône au milieu du salon. Un passage s'ouvre à droite.",
   echoppe: "Un marchand a installé son étal ici. La porte de service mène plus loin.",
+  blackjack: 'Le général tient la banque. Une partie de blackjack ? La porte de sortie est au fond.',
 }
 
 const asset = (name: string) => `${import.meta.env.BASE_URL}assets/views/${name}.png`
@@ -89,7 +92,7 @@ function mainSpecs(): MainSpec[] {
       title: "Hall d'entrée",
       hint: 'Bienvenue. Cliquez sur la porte pour commencer la visite.',
       fixed: 'porte',
-      article: info(2026, "Bienvenue au musée de l'innovation de Jalapville", 'Hall d’entrée', 'Quarante ans d’inventions, de 2006 à 2046, dans un labyrinthe qui change à chaque visite. Trouvez la sortie : votre temps sera enregistré.'),
+      article: info(2026, "Bienvenue au musée de Jalapeville", 'Hall d’entrée', 'Quarante ans d’inventions, de 2006 à 2046, dans un labyrinthe qui change à chaque visite. Trouvez la sortie : votre temps sera enregistré.'),
     },
   ]
   WING_LIST.forEach((w, wi) => {
@@ -318,7 +321,7 @@ function decorate(all: Placed[], shuffle: <T>(a: T[]) => T[], rnd: () => number)
     .slice(0, DECOYS)
     .forEach((c) => c.p.walls.push({ id: `${c.p.id}:${c.rel}`, rect: WALLS[c.p.template][c.rel]!, real: false }))
 
-  // Objets : une seule trouvaille par salle. Le pistolet arrive tôt, le plasma se mérite.
+  // Objets : une seule trouvaille par salle. Chaque aile a son arme, posée dans ses premières salles.
   const used = new Set<ViewId>()
   // décor A ou B pour chaque salle
   for (const p of all) p.decor = rnd() < 0.5 ? 'a' : 'b'
@@ -334,24 +337,24 @@ function decorate(all: Placed[], shuffle: <T>(a: T[]) => T[], rnd: () => number)
   const free = (list: Placed[]) => shuffle(list.filter((p) => !used.has(p.id)))
   const mains = all.filter((p) => p.spec && !p.spec.fixed)
   const annexes = all.filter((p) => !p.spec)
-  drop(free(mains.filter((p) => p.order >= 2 && p.order <= 4))[0], 'laser')
-  drop(free(annexes.filter((p) => p.template === 'impasse' && p.order >= 12 && p.order <= 34))[0] ?? free(annexes)[0], 'plasma')
+  WEAPONS.forEach((weapon, i) => {
+    const wing = WING_LIST[i]
+    if (!wing) return
+    const rooms = mains.filter((p) => p.style === wing.id).sort((a, b) => a.order - b.order)
+    drop(free(rooms.slice(1, 4))[0] ?? free(rooms)[0], weapon.id) // de la 2e à la 4e salle de l'aile
+  })
   free(annexes).slice(0, 8).forEach((p) => drop(p, 'energie'))
   free(mains).slice(0, 4).forEach((p) => drop(p, 'energie'))
-  free(annexes).slice(0, 4).forEach((p) => drop(p, 'huile'))
+  // la lanterne s'use vite : de l'huile dans les annexes et quelques salles du chemin
+  free(annexes).slice(0, 6).forEach((p) => drop(p, 'huile'))
+  free(mains).slice(0, 2).forEach((p) => drop(p, 'huile'))
 
   // Le marchand de l'échoppe et la machine du salon de jeu sont dessinés dans le décor.
   for (const p of all) {
     if (p.template === 'echoppe') p.stations.push({ id: `${p.id}:marchand`, kind: 'merchant', rect: MERCHANT_BAKED, baked: true })
+    if (p.template === 'blackjack') p.stations.push({ id: `${p.id}:table`, kind: 'blackjack', rect: TABLE_BAKED, baked: true })
     if (p.template === 'salon')
       p.stations.push({ id: `${p.id}:machine`, kind: 'slot', rect: SLOT_BAKED.rect, baked: true, extra: { rect: SLOT_BAKED.lever, label: 'Tirer le levier' } })
-  }
-
-  // Une borne d'arcade casse-briques (défi Capgemini « Casse-site ») dans l'aile 2016–2026.
-  const arcade = shuffle(mains.filter((p) => p.style === ARCADE_WING && p.walls.length === 0 && ARCADE_SPOT[p.template] && !used.has(p.id)))[0]
-  if (arcade) {
-    used.add(arcade.id)
-    arcade.stations.push({ id: `${arcade.id}:arcade`, kind: 'arcade', rect: ARCADE_SPOT[arcade.template]! })
   }
 
   // Portes du temps : deux par aile, sur des sorties menant à une salle du chemin principal.
@@ -406,7 +409,7 @@ function toView(p: Placed): View {
   const slotOf: Record<Rel, string> = { F: 'forward', R: p.template === 'carrefour' ? 'right' : 'side', L: 'left' }
   ;(Object.entries(p.exits) as [Rel, ViewId | 'EXIT'][]).forEach(([rel, to]) => {
     const slot = slots[slotOf[rel]]
-    const label = (p.template === 'porte' || p.template === 'echoppe') && rel === 'F' ? 'Ouvrir la porte' : LABELS[rel]
+    const label = (p.template === 'porte' || p.template === 'echoppe' || p.template === 'blackjack') && rel === 'F' ? 'Ouvrir la porte' : LABELS[rel]
     hotspots.push(
       to === 'EXIT'
         ? { id: rel, kind: 'exit', label: 'Sortir du musée', aria: 'Sortir du musée', icon: slot.icon, rect: slot.rect }
@@ -428,7 +431,7 @@ function toView(p: Placed): View {
     overlay: p.template === 'echoppe' ? asset(`${theme}/echoppe-${p.decor}-marchand`) : undefined,
     theme,
     decor: p.decor,
-    host: p.id === 'entree' ? 'greet' : p.template === 'salle' ? 'desk' : undefined,
+    host: p.id === 'entree' ? 'greet' : p.template === 'salle' ? 'desk' : p.template === 'blackjack' ? 'croupier' : undefined,
     cell: { x: p.x, y: p.y },
     heading: p.heading,
     order: p.spec ? p.order : undefined,
