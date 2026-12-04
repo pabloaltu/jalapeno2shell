@@ -1,7 +1,7 @@
 // Serveur du classement (défi Lasergame « Dédale ») : Node 24 + MySQL.
 //   node server/index.ts          → API sur http://localhost:8787 (et le jeu compilé s'il existe)
 // Variables : PORT, DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME (voir .env.example),
-//             ALLOWED_ORIGIN (CORS, si le jeu est hébergé ailleurs).
+//             ALLOWED_ORIGIN (CORS, si le jeu est hébergé ailleurs), ESIEA_LLM_KEY (Sphinx).
 // Au démarrage, les migrations en attente (server/migrations) sont appliquées.
 //
 //   GET  /api/health
@@ -84,6 +84,19 @@ const WINDOW_MS = 60_000
 const MAX_POSTS = 10
 const MAX_SPHINX = 12 // réponses jugées par minute et par adresse (chaque appel coûte un appel d'IA)
 const hits = new Map<string, number[]>()
+
+// Adresse du joueur. Derrière Apache, la socket vient toujours de 127.0.0.1 : on lit X-Forwarded-For
+// et on garde l'adresse publique la plus à droite (celles de gauche peuvent être inventées par le client).
+const PRIVATE = /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|f[cd]|fe80:)/i
+function clientIp(req: IncomingMessage) {
+  const direct = (req.socket.remoteAddress ?? '?').replace(/^::ffff:/, '')
+  if (!/^(127\.|::1$)/.test(direct)) return direct
+  const chain = String(req.headers['x-forwarded-for'] ?? '')
+    .split(',')
+    .map((s) => s.trim().replace(/^::ffff:/, ''))
+    .filter(Boolean)
+  return [...chain].reverse().find((ip) => !PRIVATE.test(ip)) ?? chain[0] ?? direct
+}
 function limited(ip: string, bucket = 'scores', max = MAX_POSTS) {
   const now = Date.now()
   const k = `${bucket}:${ip}`
@@ -136,8 +149,8 @@ async function sphinx(req: IncomingMessage, res: ServerResponse) {
     res.setHeader('Allow', 'POST')
     return send(res, 405, { error: 'Méthode non permise' })
   }
-  if (!sphinxEnabled()) return send(res, 503, { error: 'Juge IA non configuré (ANTHROPIC_API_KEY)' })
-  if (limited(req.socket.remoteAddress ?? '?', 'sphinx', MAX_SPHINX)) return send(res, 429, { error: 'Le Sphinx a besoin de souffler, réessayez dans une minute' })
+  if (!sphinxEnabled()) return send(res, 503, { error: 'Juge IA non configuré (ESIEA_LLM_KEY)' })
+  if (limited(clientIp(req), 'sphinx', MAX_SPHINX)) return send(res, 429, { error: 'Le Sphinx a besoin de souffler, réessayez dans une minute' })
   if (!(req.headers['content-type'] ?? '').includes('application/json')) return send(res, 415, { error: 'JSON attendu' })
   let body: unknown
   try {
@@ -175,7 +188,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
   }
 
   if (req.method === 'POST') {
-    const ip = req.socket.remoteAddress ?? '?'
+    const ip = clientIp(req)
     if (limited(ip)) return send(res, 429, { error: 'Trop de scores envoyés, réessayez dans une minute' })
     if (!(req.headers['content-type'] ?? '').includes('application/json')) return send(res, 415, { error: 'JSON attendu' })
     let body: unknown
