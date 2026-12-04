@@ -1,4 +1,4 @@
-Bienvenue au musée de l'innovation de Jalapville.
+Bienvenue au musée de Jalapeville.
 
 ## Environnements
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Article, ArticleKind, ItemId, StyleId, View } from '../data/views'
 import { ODDS, PAIR_MULT, P_LOSE, RTP, STAKES, SYMBOLS, deNoun, pct, symbolInfo, type SpinResult, type SymbolId } from '../data/casino'
-import { INTROS, ITEMS, PRODUCTS, type IntroId } from '../data/items'
+import { INTROS, ITEMS, PRODUCTS, WEAPONS, type IntroId } from '../data/items'
 import { STYLES, WING_LIST } from '../data/wings'
 import { fetchBoard, formatTime, type Board, type Entry, type Ranking } from '../leaderboard'
 import { SCORE_RULES } from '../score'
@@ -245,52 +245,95 @@ function LeaderboardDialog({ highlight }: { highlight?: number }) {
   )
 }
 
+// Inventaire : une grille d'icônes ; un clic affiche la fiche de l'objet et son action.
+// Les quatre armes (une par aile) ont toujours leur case, même avant d'être trouvées.
 function InventoryDialog() {
   const close = useGame((s) => s.closeOverlay)
   const inventory = useGame((s) => s.inventory)
-  const energy = useGame((s) => s.energy)
+  const ammo = useGame((s) => s.ammo)
+  const oil = useGame((s) => s.oil)
   const equipped = useGame((s) => s.equipped)
   const equip = useGame((s) => s.equip)
   const consumeItem = useGame((s) => s.consumeItem)
   const btn = useFocusOnMount<HTMLButtonElement>()
-  const owned = (Object.keys(ITEMS) as ItemId[]).filter((id) => (inventory[id] ?? 0) > 0)
+  const has = (id: ItemId) => (inventory[id] ?? 0) > 0
+  const others = (Object.keys(ITEMS) as ItemId[]).filter((id) => ITEMS[id].kind === 'consumable' && has(id))
+  const [sel, setSel] = useState<ItemId | null>(equipped ?? WEAPONS.find((w) => has(w.id))?.id ?? others[0] ?? null)
+  const item = sel ? ITEMS[sel] : null
+  const owned = sel ? has(sel) : false
+
+  const cell = (id: ItemId) => {
+    const it = ITEMS[id]
+    const known = has(id)
+    const label = known
+      ? `${it.name}${it.kind === 'consumable' ? `, ×${inventory[id]}` : ''}${equipped === id ? ', équipée' : ''}`
+      : `Arme de l’aile ${WING_LIST[it.wing ?? 0]?.name} : pas encore trouvée`
+    return (
+      <button
+        key={id}
+        type="button"
+        className={`invcell${sel === id ? ' sel' : ''}${known ? '' : ' unknown'}${equipped === id ? ' equipped' : ''}`}
+        aria-pressed={sel === id}
+        aria-label={label}
+        title={label}
+        onClick={() => setSel(id)}
+      >
+        {known ? <ItemIcon id={id} size={44} /> : <span className="q" aria-hidden="true">?</span>}
+        {known && it.kind === 'consumable' && <span className="count">×{inventory[id]}</span>}
+        {equipped === id && <span className="eq" aria-hidden="true">É</span>}
+      </button>
+    )
+  }
+
   return (
     <div className="veil" onClick={close}>
       <div className="cartel inv" role="dialog" aria-modal="true" aria-label="Inventaire" onClick={(e) => e.stopPropagation()}>
-        <span className="tag">INVENTAIRE · ÉNERGIE {energy}</span>
-        {owned.length === 0 ? (
-          <p className="cartel-text">Votre sac est vide. Explorez les annexes : on y trouve souvent des objets.</p>
-        ) : (
-          <ul className="invlist">
-            {owned.map((id) => {
-              const it = ITEMS[id]
-              return (
-                <li key={id}>
-                  <span className="invicon">
-                    <ItemIcon id={id} size={40} />
-                  </span>
-                  <span className="invtext">
-                    <strong>
-                      {it.name}
-                      {it.kind === 'consumable' ? ` ×${inventory[id]}` : ''}
-                    </strong>
-                    <span>{it.desc}</span>
-                  </span>
-                  {it.kind === 'weapon' ? (
-                    <button type="button" className="btn ghost" disabled={equipped === id} onClick={() => equip(id)}>
-                      {equipped === id ? 'Équipée' : 'Équiper'}
-                    </button>
-                  ) : (
-                    <button type="button" className="btn ghost" onClick={() => consumeItem(id)}>
-                      Utiliser
-                    </button>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
+        <span className="tag">INVENTAIRE</span>
+        <div className="invstats">
+          <span>
+            Munitions <strong>{ammo}</strong>
+          </span>
+          <span>
+            Lanterne <strong>{oil} %</strong>
+          </span>
+        </div>
+        <div className="invgrid" aria-label="Armes, une par aile">
+          {WEAPONS.map((w) => cell(w.id))}
+        </div>
+        {others.length > 0 && (
+          <div className="invgrid" aria-label="Objets">
+            {others.map(cell)}
+          </div>
         )}
-        <span className="cartel-meta">I : inventaire · F ou clic droit : viser / ranger l’arme</span>
+        <div className="invdetail" aria-live="polite">
+          {item ? (
+            <>
+              <span className="invicon">{owned ? <ItemIcon id={item.id} size={56} /> : <span className="q">?</span>}</span>
+              <div className="invtext">
+                <strong>{owned ? item.name : 'Arme inconnue'}</strong>
+                <span>{owned ? item.desc : `Elle se trouve au début de l’aile ${WING_LIST[item.wing ?? 0]?.name}.`}</span>
+                {owned && item.kind === 'weapon' && (
+                  <span className="invmeta">
+                    Dégâts {item.damage} · {item.cost} munition{(item.cost ?? 1) > 1 ? 's' : ''} par tir
+                  </span>
+                )}
+              </div>
+              {owned && item.kind === 'weapon' && (
+                <button type="button" className="btn ghost" disabled={equipped === item.id} onClick={() => equip(item.id)}>
+                  {equipped === item.id ? 'Équipée' : 'Équiper'}
+                </button>
+              )}
+              {owned && item.kind === 'consumable' && (
+                <button type="button" className="btn ghost" onClick={() => consumeItem(item.id)}>
+                  Utiliser
+                </button>
+              )}
+            </>
+          ) : (
+            <p className="cartel-text">Votre sac est vide. Les armes se trouvent au début de chaque aile, l’huile dans les annexes.</p>
+          )}
+        </div>
+        <span className="cartel-meta">I : inventaire · F ou clic droit : viser / ranger l’arme · les recharges de munitions se chargent aussitôt</span>
         <button type="button" className="btn" ref={btn} onClick={close}>
           Fermer
         </button>
@@ -331,7 +374,6 @@ function ShopDialog({ station }: { station: string }) {
   const style = useGame((s) => s.museum.views[s.current].style)
   const tokens = useGame((s) => s.tokens)
   const sold = useGame((s) => s.sold)
-  const hasPlasma = useGame((s) => (s.inventory.plasma ?? 0) > 0)
   const buy = useGame((s) => s.buy)
   const btn = useFocusOnMount<HTMLButtonElement>()
   return (
@@ -350,11 +392,10 @@ function ShopDialog({ station }: { station: string }) {
         <ul className="invlist">
           {PRODUCTS.map((p) => {
             const left = p.stock - (sold[`${station}:${p.id}`] ?? 0)
-            const owned = p.id === 'plasma' && hasPlasma
-            const reason = left <= 0 ? 'Épuisé' : owned ? 'Déjà possédé' : tokens < p.price ? 'Trop cher' : null
+            const reason = left <= 0 ? 'Épuisé' : tokens < p.price ? 'Trop cher' : null
             return (
               <li key={p.id}>
-                <span className="invicon">{p.item ? <ItemIcon id={p.item} size={40} /> : <Pixel rows={HOURGLASS} size={40} />}</span>
+                <span className="invicon">{p.item ? <ItemIcon id={p.item} size={40} /> : p.id === 'munitions' ? <ItemIcon id="energie" size={40} /> : <Pixel rows={HOURGLASS} size={40} />}</span>
                 <span className="invtext">
                   <strong>
                     {p.name} · {p.price} jetons

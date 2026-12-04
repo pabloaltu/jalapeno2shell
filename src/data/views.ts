@@ -41,7 +41,7 @@ export type Hotspot = HotspotBase &
     | { kind: 'examine'; article: Article }
   )
 
-export type ItemId = 'laser' | 'plasma' | 'energie' | 'huile'
+export type ItemId = 'pompe' | 'laser' | 'plasma' | 'piment' | 'energie' | 'huile'
 
 export interface Pickup {
   id: string

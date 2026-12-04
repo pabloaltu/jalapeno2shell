@@ -17,7 +17,7 @@ export function describeRoom(): string {
   if (v.hotspots.some((h) => h.kind === 'go' && h.door !== undefined))
     out.push('Une porte du temps : son effet change toutes les 3 secondes, le badge l’annonce.')
   for (const st of v.stations) {
-    if (st.kind === 'merchant') out.push('Le marchand : échange tes jetons contre de l’énergie, de l’huile ou du temps.')
+    if (st.kind === 'merchant') out.push('Le marchand : échange tes jetons contre des munitions, de l’huile ou du temps.')
     if (st.kind === 'slot') out.push('La machine à sous : les chances sont affichées, la maison gagne un peu à la longue.')
   }
   if (v.host === 'desk') out.push('Et moi, à mon bureau : clique sur moi pour un renseignement sur l’aile.')

@@ -15,6 +15,7 @@
 // branche en cul-de-sac. La disposition change à chaque visite.
 
 import { EVENTS } from './events'
+import { WEAPONS } from './items'
 import { DOOR_CYCLE_MS, DOOR_ORDER } from './doors'
 import { FLOOR, MERCHANT_BAKED, SLOTS, SLOT_BAKED, THEME_SLOTS, WALLS, type Rel } from './templates'
 import type { Article, Hotspot, ItemId, Pickup, Station, StyleId, TemplateId, View, ViewId, Wall, WingId } from './views'
@@ -318,7 +319,7 @@ function decorate(all: Placed[], shuffle: <T>(a: T[]) => T[], rnd: () => number)
     .slice(0, DECOYS)
     .forEach((c) => c.p.walls.push({ id: `${c.p.id}:${c.rel}`, rect: WALLS[c.p.template][c.rel]!, real: false }))
 
-  // Objets : une seule trouvaille par salle. Le pistolet arrive tôt, le plasma se mérite.
+  // Objets : une seule trouvaille par salle. Chaque aile a son arme, posée dans ses premières salles.
   const used = new Set<ViewId>()
   // décor A ou B pour chaque salle
   for (const p of all) p.decor = rnd() < 0.5 ? 'a' : 'b'
@@ -334,11 +335,17 @@ function decorate(all: Placed[], shuffle: <T>(a: T[]) => T[], rnd: () => number)
   const free = (list: Placed[]) => shuffle(list.filter((p) => !used.has(p.id)))
   const mains = all.filter((p) => p.spec && !p.spec.fixed)
   const annexes = all.filter((p) => !p.spec)
-  drop(free(mains.filter((p) => p.order >= 2 && p.order <= 4))[0], 'laser')
-  drop(free(annexes.filter((p) => p.template === 'impasse' && p.order >= 12 && p.order <= 34))[0] ?? free(annexes)[0], 'plasma')
+  WEAPONS.forEach((weapon, i) => {
+    const wing = WING_LIST[i]
+    if (!wing) return
+    const rooms = mains.filter((p) => p.style === wing.id).sort((a, b) => a.order - b.order)
+    drop(free(rooms.slice(1, 4))[0] ?? free(rooms)[0], weapon.id) // de la 2e à la 4e salle de l'aile
+  })
   free(annexes).slice(0, 8).forEach((p) => drop(p, 'energie'))
   free(mains).slice(0, 4).forEach((p) => drop(p, 'energie'))
-  free(annexes).slice(0, 4).forEach((p) => drop(p, 'huile'))
+  // la lanterne s'use vite : de l'huile dans les annexes et quelques salles du chemin
+  free(annexes).slice(0, 6).forEach((p) => drop(p, 'huile'))
+  free(mains).slice(0, 2).forEach((p) => drop(p, 'huile'))
 
   // Le marchand de l'échoppe et la machine du salon de jeu sont dessinés dans le décor.
   for (const p of all) {

@@ -29,7 +29,7 @@ function Toast() {
 
 function WeaponSlot() {
   const equipped = useGame((s) => s.equipped)
-  const energy = useGame((s) => s.energy)
+  const ammo = useGame((s) => s.ammo)
   const aiming = useGame((s) => s.aiming)
   const toggleAim = useGame((s) => s.toggleAim)
   if (!equipped) return null
@@ -38,11 +38,11 @@ function WeaponSlot() {
       type="button"
       className={`slot weapon${aiming ? ' on' : ''}`}
       aria-pressed={aiming}
-      aria-label={`${ITEMS[equipped].name}, ${energy} énergie : ${aiming ? 'ranger' : 'viser'} (F ou clic droit)`}
+      aria-label={`${ITEMS[equipped].name}, ${ammo} munition${ammo > 1 ? 's' : ''} : ${aiming ? 'ranger' : 'viser'} (F ou clic droit)`}
       onClick={toggleAim}
     >
       <ItemIcon id={equipped} size={34} />
-      <span className="energy">{energy}</span>
+      <span className={`energy${ammo === 0 ? ' empty' : ''}`}>{ammo}</span>
     </button>
   )
 }

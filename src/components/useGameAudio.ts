@@ -1,8 +1,11 @@
 import { useEffect } from 'react'
 import { onGameEvent, type GameEvent } from '../events'
 import { useMascot } from '../mascot'
-import { setMusic, sfx, unlockAudio } from '../sound'
+import type { ItemId } from '../data/views'
+import { setMusic, sfx, unlockAudio, type SfxName } from '../sound'
 import { useGame } from '../store'
+
+const SHOT_SOUND: Partial<Record<ItemId, SfxName>> = { pompe: 'shotgun', laser: 'laser', plasma: 'plasma', piment: 'pepper' }
 
 // Relie le jeu au son : effets sur les événements, musique selon l'aile visitée.
 export function useGameAudio() {
@@ -30,10 +33,10 @@ export function useGameAudio() {
           sfx('back')
           break
         case 'pickup':
-          sfx('pickup')
+          sfx(e.item === 'energie' ? 'reload' : 'pickup')
           break
         case 'shot':
-          sfx(useGame.getState().equipped === 'plasma' ? 'plasma' : 'laser')
+          sfx(SHOT_SOUND[useGame.getState().equipped ?? 'laser'] ?? 'laser')
           if (e.outcome === 'hit') later(60, () => sfx('hit'))
           if (e.outcome === 'break') later(60, () => sfx('break'))
           if (e.outcome === 'decoy') later(60, () => sfx('decoy'))
