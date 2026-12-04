@@ -2,12 +2,14 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { Ambience, WingBanner } from './components/Ambience'
 import { Hud } from './components/Hud'
 import { Mascot } from './components/Mascot'
+import { useGameAudio } from './components/useGameAudio'
 import { Overlays } from './components/Overlays'
 import { Scene } from './components/Scene'
 import { EndScreen, StartScreen } from './components/Screens'
 import { STAGE } from './data/views'
 import { STYLES } from './data/wings'
 import { useMascot } from './mascot'
+import { useSound } from './sound'
 import { useGame } from './store'
 import './App.css'
 
@@ -66,6 +68,11 @@ function useKeyboard() {
         else m.openMenu()
         return
       }
+      // S : couper ou remettre le son (pas pendant la saisie du nom)
+      if (k === 's' && !e.ctrlKey && !e.metaKey && !(e.target instanceof HTMLInputElement)) {
+        useSound.getState().toggleMute()
+        return
+      }
       if (k === 'm') {
         if (!g.overlay || g.overlay.type === 'map') g.toggleMap()
       } else if (k === 'i') {
@@ -89,6 +96,7 @@ export default function App() {
   const scanlines = useGame((s) => s.scanlines)
   useGameClock()
   useKeyboard()
+  useGameAudio()
 
   const accent = STYLES[style].accent
 

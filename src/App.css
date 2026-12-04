@@ -525,7 +525,29 @@
 
 /* ---------- Classement ---------- */
 .board {
-  width: 520px;
+  width: 640px;
+}
+.cartel.pause {
+  width: 780px;
+  gap: 8px;
+}
+.settings-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.board .tabs {
+  justify-content: flex-start;
+}
+.board .tabs .btn {
+  align-self: auto;
+  min-height: 38px;
+}
+.final-score {
+  margin: 0;
+  font-family: Silkscreen, monospace;
+  font-size: 24px;
+  color: var(--burgundy);
 }
 .board table {
   width: 100%;

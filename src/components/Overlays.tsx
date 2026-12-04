@@ -3,10 +3,12 @@ import type { Article, ArticleKind, ItemId, StyleId, View } from '../data/views'
 import { ODDS, PAIR_MULT, P_LOSE, RTP, STAKES, SYMBOLS, deNoun, pct, symbolInfo, type SpinResult, type SymbolId } from '../data/casino'
 import { INTROS, ITEMS, PRODUCTS, type IntroId } from '../data/items'
 import { STYLES, WING_LIST } from '../data/wings'
-import { formatTime, loadEntries } from '../leaderboard'
+import { fetchBoard, formatTime, type Board, type Entry, type Ranking } from '../leaderboard'
+import { SCORE_RULES } from '../score'
 import { edgeKey, useGame } from '../store'
 import { BreakoutDialog } from './Breakout'
 import { MascotSettingsForm } from './MascotSettings'
+import { SoundSettingsForm } from './SoundSettings'
 import { ItemIcon } from './ItemIcon'
 import { Pixel } from './Pixel'
 import { MERCHANT, SYMBOL_SPRITES } from '../data/sprites'
@@ -169,42 +171,73 @@ function MapDialog() {
 
 function LeaderboardDialog({ highlight }: { highlight?: number }) {
   const close = useGame((s) => s.closeOverlay)
+  const result = useGame((s) => s.result)
   const btn = useFocusOnMount<HTMLButtonElement>()
-  const entries = loadEntries().slice(0, 10)
+  const [by, setBy] = useState<Ranking>('score')
+  const [board, setBoard] = useState<Board | null>(null)
+
+  useEffect(() => {
+    let live = true
+    fetchBoard(by).then((b) => live && setBoard(b))
+    return () => {
+      live = false
+    }
+  }, [by])
+
+  // ma partie : par identifiant serveur, ou par horodatage hors ligne
+  const mine = (e: Entry) => (result?.id !== undefined && e.id === result.id) || (e.id === undefined && e.at === (highlight ?? result?.at))
+  const entries = board?.entries ?? []
+  const tab = (id: Ranking, label: string) => (
+    <button type="button" role="tab" aria-selected={by === id} className={`btn ghost${by === id ? ' on' : ''}`} onClick={() => setBy(id)}>
+      {label}
+    </button>
+  )
+
   return (
     <div className="veil" onClick={close}>
       <div className="cartel board" role="dialog" aria-modal="true" aria-label="Classement" onClick={(e) => e.stopPropagation()}>
-        <span className="tag">CLASSEMENT · MEILLEURS TEMPS</span>
-        {entries.length === 0 ? (
-          <p className="cartel-text">Aucun temps enregistré. Soyez le premier à sortir du musée !</p>
+        <span className="tag">
+          CLASSEMENT · {board ? (board.online ? `EN LIGNE · ${board.total} PARTIE${board.total > 1 ? 'S' : ''}` : 'HORS LIGNE (CE NAVIGATEUR)') : 'CHARGEMENT…'}
+        </span>
+        <div className="row tabs" role="tablist" aria-label="Trier le classement">
+          {tab('score', 'Meilleurs scores')}
+          {tab('time', 'Meilleurs temps')}
+        </div>
+        {board && entries.length === 0 ? (
+          <p className="cartel-text">Aucune partie enregistrée. Soyez le premier à sortir du musée !</p>
         ) : (
-          <table>
+          <table aria-busy={!board}>
             <thead>
               <tr>
                 <th scope="col">#</th>
                 <th scope="col">Nom</th>
+                <th scope="col">Score</th>
                 <th scope="col">Temps</th>
                 <th scope="col">Salles</th>
+                <th scope="col">Portes</th>
                 <th scope="col">Clics</th>
                 <th scope="col">Jetons</th>
-                <th scope="col">Portes</th>
               </tr>
             </thead>
             <tbody>
               {entries.map((e, i) => (
-                <tr key={`${e.at}-${e.name}`} className={e.at === highlight ? 'me' : undefined}>
-                  <td>{i + 1}</td>
+                <tr key={`${e.id ?? e.at}-${e.name}`} className={mine(e) ? 'me' : undefined}>
+                  <td>{e.rank ?? i + 1}</td>
                   <td>{e.name}</td>
+                  <td>{(e.score ?? 0).toLocaleString('fr-FR')}</td>
                   <td>{formatTime(e.ms)}</td>
                   <td>{e.rooms}</td>
+                  <td>{e.doors ?? '–'}</td>
                   <td>{e.clicks}</td>
                   <td>{e.tokens ?? '–'}</td>
-                  <td>{e.doors ?? '–'}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
+        <span className="cartel-meta">
+          Score = {SCORE_RULES.base.toLocaleString('fr-FR')} − {-SCORE_RULES.perSecond} par seconde + {SCORE_RULES.perRoom} par salle + {SCORE_RULES.perDoor} par porte du temps + {SCORE_RULES.perToken} par jeton − {-SCORE_RULES.perClick} par clic.
+        </span>
         <button type="button" className="btn" ref={btn} onClick={close}>
           Fermer
         </button>
@@ -517,18 +550,21 @@ function PauseDialog() {
   const btn = useFocusOnMount<HTMLButtonElement>()
   return (
     <div className="veil" onClick={close}>
-      <div className="cartel" role="dialog" aria-modal="true" aria-label="Pause" onClick={(e) => e.stopPropagation()}>
+      <div className="cartel pause" role="dialog" aria-modal="true" aria-label="Pause" onClick={(e) => e.stopPropagation()}>
         <span className="tag">PAUSE · LE CHRONOMÈTRE EST ARRÊTÉ</span>
         <span className="cartel-title">Musée-labyrinthe</span>
         <label className="check">
           <input type="checkbox" checked={scanlines} onChange={(e) => setScanlines(e.target.checked)} />
           Lignes de balayage (effet CRT)
         </label>
-        <MascotSettingsForm />
+        <div className="settings-row">
+          <SoundSettingsForm />
+          <MascotSettingsForm />
+        </div>
         <span className="cartel-meta">Portes du temps : leur badge change toutes les 3 s (calme, miroir, téléport, saut ±).</span>
         <span className="cartel-meta">Jetons : fiches lues, nouvelles ailes, passages dérobés. Jeu sans argent réel.</span>
         <span className="cartel-meta">H ou Ctrl+K : appeler le général Jalo (indice, aide)</span>
-        <span className="cartel-meta">M : carte · I : inventaire · F / clic droit : viser · Retour arrière : demi-tour · Échap : pause</span>
+        <span className="cartel-meta">M : carte · I : inventaire · F / clic droit : viser · Retour arrière : demi-tour · S : son · Échap : pause</span>
         <div className="row">
           <button type="button" className="btn ghost" onClick={() => openLeaderboard()}>
             Classement

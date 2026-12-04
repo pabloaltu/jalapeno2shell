@@ -33,7 +33,8 @@ import {
 import { generateMuseum, randomSeed, type Museum } from './data/museum'
 import type { Article, Hotspot, ItemId, Pickup, Station, StyleId, ViewId } from './data/views'
 import { emit } from './events'
-import { addEntry } from './leaderboard'
+import { submitScore, type Submitted } from './leaderboard'
+import { computeScore } from './score'
 
 export type Overlay =
   | { type: 'map' }
@@ -50,14 +51,15 @@ export type Overlay =
 export type Phase = 'start' | 'playing' | 'finished'
 export type ShotOutcome = 'empty' | 'miss' | 'hit' | 'break' | 'decoy'
 
-export interface Result {
+export interface Result extends Partial<Omit<Submitted, 'online' | 'score'>> {
   ms: number
-  rank: number
   rooms: number
   clicks: number
   tokens: number
   doors: number
+  score: number
   at: number
+  online: boolean | null // null : envoi au serveur en cours
 }
 
 export type MoveDir = 'fwd' | 'back' | 'tele' | 'warp'
@@ -316,13 +318,17 @@ export const useGame = create<GameState>()((set, get) => {
       if (s.phase !== 'playing') return
       const at = Date.now()
       const rooms = s.visited.length
-      const rank = addEntry({ name: s.playerName, ms: s.elapsedMs, rooms, clicks: s.clicks + 1, tokens: s.tokens, doors: s.doors, at })
+      const run = { ms: Math.round(s.elapsedMs), rooms, clicks: s.clicks + 1, tokens: s.tokens, doors: s.doors }
       set({
         phase: 'finished',
         overlay: null,
         aiming: false,
-        result: { ms: s.elapsedMs, rank, rooms, clicks: s.clicks + 1, tokens: s.tokens, doors: s.doors, at },
+        result: { ...run, score: computeScore(run), at, online: null },
       })
+      // envoi au classement serveur (copie locale si le serveur ne répond pas)
+      void submitScore({ name: s.playerName, ...run, at }, s.museum.seed).then((r) =>
+        set((g) => (g.result?.at === at ? { result: { ...g.result, ...r } } : {})),
+      )
     },
 
     reset: () => set({ ...fresh() }),
