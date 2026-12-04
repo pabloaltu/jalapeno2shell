@@ -48,3 +48,21 @@ body {
 button {
   font: inherit;
 }
+
+/* Accessibilité : anneau de focus clavier par défaut (les règles plus précises de App.css restent prioritaires) */
+:focus-visible {
+  outline: 3px solid var(--select-light);
+  outline-offset: 2px;
+}
+
+/* Accessibilité : respect de « réduire les animations » pour toute l'interface */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
